@@ -1,0 +1,52 @@
+export type ItemTransform = {
+  selected?: boolean;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: [number, number, number];
+  minY?: number | undefined;
+  maxY?: number | undefined;
+  minX?: number | undefined;
+  maxX?: number | undefined;
+  minZ?: number | undefined;
+  maxZ?: number | undefined;
+  snaps?: [number, number, number];
+};
+
+export type IItemInfo = {
+  name?: string;
+  type?: string;
+  description?: string;
+  slug?: string;
+  model?: string;
+};
+
+export type IItemBehavior = {
+  passed?: boolean;
+  type: string;
+  label?: string;
+  content?: {
+    connectedInfo: string;
+  };
+  rules: {
+    targets: string[];
+    position?: [number, number, number];
+    offset?: [number, number, number];
+  };
+  items?: Partial<Item>[];
+};
+
+export type Item = {
+  id?: string;
+
+  variant?: number;
+  variants?: Partial<Item>[];
+  hideFromCart?: boolean;
+
+  transformIndex?: number;
+  transforms?: ItemTransform[];
+  helpers?: Partial<Item>[];
+  behaviors?: IItemBehavior[];
+  items?: Partial<Item>[];
+  showQuotes?: boolean;
+} & ItemTransform &
+  IItemInfo;

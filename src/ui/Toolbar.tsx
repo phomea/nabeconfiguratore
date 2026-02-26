@@ -1,0 +1,99 @@
+import { useItems } from "../context/ItemsContext";
+
+const Toolbar = () => {
+
+    const handleDragStart = (e, data) => {
+        console.log(data);
+        if (data.variants) {
+
+            const { variants, ...rest } = data;
+            e.dataTransfer.setData('application/json', JSON.stringify({
+                ...rest,
+                ...variants[0]
+            }));
+        } else {
+            e.dataTransfer.setData('application/json', JSON.stringify(data));
+        }
+
+        // opzionale: tipo testuale
+        e.dataTransfer.setData('text/plain', 'Spalliera');
+    };
+
+
+
+
+    const { addItem } = useItems();
+
+
+
+    const { getAvailableItems, groupItems, selectedItems, ungroupItems } = useItems();
+    return (
+        <div className="fixed left-6 bottom-20  toolbar flex flex-row md:flex-col gap-2 p-0 overflow-x-scroll md:overflow-visible">
+            {getAvailableItems().map((item, index) => item.name.includes("Connettore") ? null : (
+                <div key={item.id + "-" + index} className="relative group">
+                    <div key={item.id} draggable="true"
+
+                        onClick={(e) => {
+                            e.preventDefault();
+                            addItem(item);
+                        }}
+                        onDragStart={(e) => {
+                            handleDragStart(e, item);
+                        }} style={{
+                            touchAction: "none"
+                        }} className="relative border-2 border-white group-hover:border-brand toolbar-item bg-white rounded-full shadow hover:shadow-2xl cursor-pointer aspect-square w-11 h-11 overflow-hidden z-10">
+                        <img src={`/assets/thumbs/${item.model}.png`} alt={item.name} className="w-full h-full object-cover" />
+                    </div>
+
+                    <div className="absolute flex-row items-center text-xs opacity-0 hidden group-hover:flex group-hover:opacity-100 group-hover:pointer-events-auto left-0 pl-12 top-1/2 -translate-y-1/2 transition-opacity whitespace-nowrap">
+                        {item.variants && (
+                            <div className=" flex flex-row gap-1">
+                                {item.variants.map((variant, index) => (
+                                    <div key={index} draggable="true"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            addItem({
+                                                ...item,
+                                                ...variant,
+                                                variant: index
+                                            });
+                                        }}
+                                        onDragStart={(e) => {
+                                            handleDragStart(e, {
+                                                ...item,
+                                                ...variant,
+                                                variant: index
+                                            });
+                                        }} style={{
+                                            touchAction: "none"
+                                        }} className="flex items-center justify-center relative border-2 border-white group-hover:border-brand toolbar-item bg-white rounded-full shadow hover:shadow-2xl cursor-pointer aspect-square w-12 h-12 overflow-hidden">
+                                        <span className="text-black text-xs font-bold">
+                                            {variant.name}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+
+                        <div className="bg-brand h-2 w-2 aspect-square rounded-4xl"></div>
+                        <div className="bg-brand h-0.5 w-4"></div>
+                        <div className="bg-brand text-white p-2 rounded ">
+                            <div className="font-bold">{item.name}</div>
+                            <div className="text-xs">{item.description}</div>
+                        </div>
+
+
+
+
+                    </div>
+
+                </div>
+            ))}
+
+            <div className="h-1 rounded bg-brand mt-2 mb-2 ml-2 mr-2"></div>
+        </div>
+    );
+};
+
+export default Toolbar;
