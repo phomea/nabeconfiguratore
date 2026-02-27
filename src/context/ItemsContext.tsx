@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
+import { DropZone, Item } from "../types/Item";
 import { useEffect, useRef, useState } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-import { Item } from "../types/Item";
 import React from "react";
 import { preloadFont } from "troika-three-text";
 import { useCustomization } from "./CustomizationContext";
@@ -1237,7 +1237,213 @@ const availableItems: Item[] = [
         minY: 0,
         maxY: 100,
         snaps: [0.025, 0.025, 0.025],
-    }
+    },
+
+    // ── Drop Zone items ──────────────────────────────────────────
+
+    {
+        id: "cubo-scaffale",
+        name: "Cubo Scaffale",
+        description: "Modulo base con zone posizionali. Si aggancia lateralmente e in alto ad altri cubi.",
+        model: "spalliera-base",
+        type: "object",
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        minY: 0,
+        maxY: 0,
+        minZ: 0,
+        maxZ: 0,
+        snaps: [0.025, 0.025, 0.025],
+        zoneType: "cubo",
+        movementMode: "zone-locked",
+        helpers: [
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.625, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.55, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.475, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.4, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.325, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.25, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+            {
+                id: "appoggio-mensola",
+                model: "appoggio-mensola",
+                position: [0.325, 0.175, 0.15],
+                scale: [0.6, 0.000, 0.3],
+            },
+        ],
+        dropZones: [
+            {
+                direction: "cubo-right-cubo",
+                offset: [0.625, 0, 0],
+                acceptTypes: ["cubo"],
+            },
+            {
+                direction: "cubo-left-cubo",
+                offset: [-0.625, 0, 0],
+                acceptTypes: ["cubo"],
+            },
+
+            {
+                direction: "cubo-top-expansion",
+                offset: [0, 0.75, 0],
+                scale: [0, 0.85, 0],
+                acceptTypes: ["expansion"],
+            },
+        ],
+        items: [
+            {
+                id: "spalliera-base",
+                name: "Spalliera base",
+                model: "spalliera-base",
+                position: [0, 0, 0],
+            },
+            {
+                id: "11",
+                name: "Spalliera base",
+                model: "spalliera-base",
+                position: [.625, 0, 0],
+            },
+            {
+                id: "15",
+                name: "Connettore 60cm",
+                model: "connettore60",
+                position: [.025, .15, 0],
+            },
+            {
+                id: "16",
+                name: "Connettore 60cm",
+                model: "connettore60",
+                position: [.025, .6, 0],
+            },
+        ],
+    },
+    {
+        id: "cubo-scaffale",
+        name: "Espansione Cubo Scaffale",
+        description: "Modulo base con zone posizionali. Si aggancia lateralmente e in alto ad altri cubi.",
+        model: "spalliera-base",
+        type: "object",
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        minY: 0.75,
+        maxY: 100,
+        minZ: 0,
+        maxZ: 0,
+        snaps: [0.025, 0.025, 0.025],
+        zoneType: "expansion",
+        movementMode: "free",
+        dropZones: [
+            {
+                direction: "expansion-right-expansion",
+                offset: [0.625, 0, 0],
+                acceptTypes: ["expansion"],
+            },
+            {
+                direction: "expansion-left-expansion",
+                offset: [-0.625, 0, 0],
+                acceptTypes: ["expansion"],
+            },
+            {
+                direction: "expansion-top-expansion",
+                offset: [0, 0.7, 0],
+                acceptTypes: ["expansion"],
+            },
+            // {
+            //     direction: "bottom",
+            //     offset: [0, -0.85, 0],
+            //     acceptTypes: ["expansion"],
+            // },
+            {
+                direction: "expansion-bottom-cubo",
+                offset: [0, -0.75, 0],
+                scale: [0, 0.7, 0],
+                acceptTypes: ["cubo"],
+            },
+        ],
+        items: [
+            {
+                id: "modulo-medium",
+                name: "Kit evolutivo medium",
+                description: "Utilizzato per ampliare la libreria small",
+                model: "spalliera",
+                position: [0, 0, 0],
+
+            },
+            {
+                id: "2",
+                name: "spalliera",
+                model: "spalliera",
+                position: [.625, 0, 0],
+
+            },
+
+            {
+                id: "2",
+                name: "Mensola 60",
+                model: "connettore60",
+                position: [.025, .15, 0],
+
+            },
+            {
+                id: "2",
+                name: "Mensola 60",
+                model: "connettore60",
+                position: [.025, .6, 0],
+
+            },
+
+
+
+
+        ],
+    },
+    {
+        id: "mensola-deco",
+        name: "Mensola Decorativa",
+        description: "Mensola posizionabile liberamente o nelle zone compatibili. Se rilasciata fuori zona rimane dov'e.",
+        model: "mensola60",
+        position: [0, 0, 0.025],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        minY: 0,
+        maxY: 100,
+        minZ: 0,
+        maxZ: 0,
+        snaps: [0.025, 0.025, 0.025],
+        zoneType: "mensola-deco",
+        movementMode: "free",
+    },
 ];
 
 
@@ -1268,6 +1474,9 @@ type ItemsContextType = {
     movingItemId?: string | null;
     setMovingItemId?: React.Dispatch<React.SetStateAction<string | null>>;
     getItemType: (id: string | null) => string | null;
+
+    hoveredDropZoneKey?: string | null;
+    setHoveredDropZoneKey?: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
 
@@ -1279,6 +1488,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [lastEdit, setLastEdit] = React.useState<number>(Date.now());
 
     const [movingItemId, setMovingItemId] = React.useState<string | null>(null);
+    const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
 
     // useEffect(() => {
@@ -1381,11 +1591,39 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const addItem = (item: Omit<Item, "id">) => {
+        let position = item.position || [0, 0, 0];
+
+        // Auto-placement: if item has a zoneType, find the rightmost available zone
+        if (item.zoneType) {
+            const zones = findAvailableZones(item.zoneType);
+            if (zones.length > 0) {
+                position = zones[0].worldPosition;
+            } else {
+                // Check if there are ANY zones for this type in the scene (even occupied ones)
+                let zonesExist = false;
+                for (const [, entry] of dropZoneBoxes) {
+                    if (entry.zone.acceptTypes.includes(item.zoneType!)) {
+                        zonesExist = true;
+                        break;
+                    }
+                }
+
+                if (zonesExist && item.movementMode === "zone-locked") {
+                    // Zones exist but all occupied: don't insert zone-locked item
+                    console.warn("No available zones for zone-locked item:", item.name);
+                    return;
+                }
+                // If no zones exist at all, allow placement at default position (first item of this type)
+            }
+        }
+
         const newItem: Item = {
             ...item,
             id: Date.now().toString(),
+            position: position as [number, number, number],
             items: item.items ? item.items.map(child => ({ ...child, id: Date.now().toString() + Math.random().toString() })) : [],
-            helpers: item.helpers ? item.helpers.map(child => ({ ...child, id: Date.now().toString() + Math.random().toString() })) : []
+            helpers: item.helpers ? item.helpers.map(child => ({ ...child, id: Date.now().toString() + Math.random().toString() })) : [],
+            dropZones: item.dropZones ? [...item.dropZones] : undefined,
 
         };
         setPrevState(prev => [...prev, items]);
@@ -1447,7 +1685,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 
     return (
-        <ItemsContext.Provider value={{ items, setItems, addItem, editItem, getAvailableItems: () => availableItems, selectedItems, setSelectedItems, updateSelectedItems, groupItems, ungroupItems, removeItem, updateItems, lastEdit, setLastEdit, movingItemId, setMovingItemId, prevState, undo, getItemType }}>
+        <ItemsContext.Provider value={{ items, setItems, addItem, editItem, getAvailableItems: () => availableItems, selectedItems, setSelectedItems, updateSelectedItems, groupItems, ungroupItems, removeItem, updateItems, lastEdit, setLastEdit, movingItemId, setMovingItemId, hoveredDropZoneKey, setHoveredDropZoneKey, prevState, undo, getItemType }}>
             {children}
         </ItemsContext.Provider>
     );
@@ -1460,6 +1698,45 @@ export const useItems = () => React.useContext(ItemsContext);
 
 const colliderBoxes = new Map<string, THREE.Box3>();
 const helpersBoxes = new Map<string, THREE.Box3>();
+
+type DropZoneEntry = {
+    box: THREE.Box3;
+    zone: DropZone;
+    parentId: string;
+    parentPosition: [number, number, number];
+};
+const dropZoneBoxes = new Map<string, DropZoneEntry>();
+
+const findAvailableZones = (zoneType: string, excludeItemId?: string): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
+    const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> = [];
+
+    for (const [zoneKey, entry] of dropZoneBoxes) {
+        if (!entry.zone.acceptTypes.includes(zoneType)) continue;
+
+        // Check if zone is already occupied by another collider
+        let occupied = false;
+        for (const [colliderId, colliderBox] of colliderBoxes) {
+            if (colliderId === excludeItemId) continue;
+            if (colliderId === entry.parentId) continue;
+            if (colliderBox.intersectsBox(entry.box)) {
+                occupied = true;
+                break;
+            }
+        }
+        if (occupied) continue;
+
+        const center = entry.box.getCenter(new THREE.Vector3());
+        available.push({
+            zoneKey,
+            worldPosition: [entry.box.min.x, entry.box.min.y, entry.box.min.z],
+            zone: entry.zone,
+        });
+    }
+
+    // Sort by X descending (rightmost first)
+    available.sort((a, b) => b.worldPosition[0] - a.worldPosition[0]);
+    return available;
+};
 
 
 const computeBoundingBox = (
@@ -1513,4 +1790,4 @@ const hasOverlapWithOthers = (id: string, box: THREE.Box3, boxes: Map<string, TH
 };
 
 
-export { colliderBoxes, helpersBoxes, computeBoundingBox, hasOverlapWithOthers };
+export { colliderBoxes, helpersBoxes, dropZoneBoxes, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };

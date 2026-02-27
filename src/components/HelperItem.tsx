@@ -82,7 +82,7 @@ const HelperItem = React.forwardRef<THREE.Mesh, HelperItemProps>(({ item, origin
       if (overlap) {
         overlap.forEach(overlapId => {
           const objCollided = findItemById(overlapId, items);
-          if (objCollided && objCollided.behaviors.find(b => b.rules.targets.includes(item.model))) {
+          if (objCollided && objCollided.behaviors?.find(b => b.rules.targets.includes(item.model))) {
             s = false;
           }
         });

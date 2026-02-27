@@ -12,6 +12,7 @@ import { colliderBoxes, computeBoundingBox, hasOverlapWithOthers, helpersBoxes, 
 import { DimensionLine } from "./DimensionLine";
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
+import DropZoneHelper from "./DropZoneHelper";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
 import { Item } from "../types/Item";
@@ -41,6 +42,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
   const [errors, setErrors] = React.useState([]);
+  const [parentBBoxSize, setParentBBoxSize] = React.useState<[number, number, number]>([0, 0, 0]);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -51,15 +53,14 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     } else {
       if (createColliderBox) {
         colliderBoxes.set(item.id, computeBoundingBox(ref.current));
-        // isOverlapping.current = hasOverlapWithOthers(item.id, colliderBoxes.get(item.id)!);
       }
 
-      // item.helpers?.forEach(helper => {
-      //   const helperBox = new THREE.Box3(new THREE.Vector3(-0.0125, -0.0125, -0.0125), new THREE.Vector3(0.0125, 0.0125, 0.0125));
-      //   helperBox.translate(new THREE.Vec+or3(position[0], position[1], position[2]));
-      //   helperBox.translate(new THREE.Vector3(helper.position[0], helper.position[1], helper.position[2]));
-      //   helpersBoxes.set(`${item.id}-${helper.id}`, helperBox);
-      // });
+      // Compute bounding box size for drop zones
+      if (item.dropZones?.length) {
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        setParentBBoxSize([size.x, size.y, size.z]);
+      }
     }
   }, [lastEdit]);
 
@@ -467,6 +468,18 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             origin={item.position}
           />
         ))}
+
+        {(item.dropZones ?? []).map((zone, index) => (
+          <DropZoneHelper
+            key={`dz-${index}`}
+            zone={zone}
+            parentId={item.id}
+            parentPosition={item.position as [number, number, number]}
+            parentBBoxSize={parentBBoxSize}
+            zoneKey={`${item.id}-dz-${zone.direction}`}
+          />
+        ))}
+
         {/* {item.showQuotes && item.selected && (
           <Suspense fallback={null}>
             <DimensionsHelper

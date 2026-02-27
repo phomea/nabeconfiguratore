@@ -20,6 +20,13 @@ export type IItemInfo = {
   model?: string;
 };
 
+export type DropZone = {
+  direction: string;
+  offset: [number, number, number];
+  scale?: [number, number, number];
+  acceptTypes: string[];
+};
+
 export type IItemBehavior = {
   passed?: boolean;
   type: string;
@@ -48,5 +55,9 @@ export type Item = {
   behaviors?: IItemBehavior[];
   items?: Partial<Item>[];
   showQuotes?: boolean;
+
+  movementMode?: "free" | "zone-locked";
+  zoneType?: string;
+  dropZones?: DropZone[];
 } & ItemTransform &
   IItemInfo;
