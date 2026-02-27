@@ -359,11 +359,6 @@ const MovingItem = ({
                             variant: nextIndex,
                             ...item.variants![nextIndex],
                           });
-
-                          console.log({
-                            variant: nextIndex,
-                            ...item.variants![nextIndex],
-                          });
                         }
                       }}
                       style={{

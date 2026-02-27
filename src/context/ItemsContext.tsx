@@ -1366,7 +1366,8 @@ const availableItems: Item[] = [
         dropZones: [
             {
                 direction: "expansion-right-expansion",
-                offset: [0.625, 0, 0],
+                offset: [0.625, 0, 0.01],
+                scale: [0, 0, 0.01],
                 acceptTypes: ["expansion"],
             },
             {
@@ -1634,11 +1635,8 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const ungroupItems = (parentId: string) => {
         setPrevState(prev => [...prev, items]);
-        console.log("Ungrouping", parentId);
-        console.log("Ungrouping", items);
         const parent = items.find(item => item.id === parentId);
         if (!parent || !parent.items) return;
-        console.log("Ungrouping", parent);
         const childItems = parent.items.map(child => ({ ...child, position: child.position.map((coord, index) => coord + parent.position[index]) as [number, number, number] }));
         setItems(prevItems => [...prevItems.filter(item => item.id !== parentId), { ...parent, items: [] }, ...childItems]);
     };
@@ -1725,7 +1723,6 @@ const findAvailableZones = (zoneType: string, excludeItemId?: string): Array<{ z
         }
         if (occupied) continue;
 
-        const center = entry.box.getCenter(new THREE.Vector3());
         available.push({
             zoneKey,
             worldPosition: [entry.box.min.x, entry.box.min.y, entry.box.min.z],

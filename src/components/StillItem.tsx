@@ -21,6 +21,18 @@ import ItemPropGroup from "./ItemPropGroup";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
 
+// Utility: recursive item search by ID (traverses helpers)
+const findItemById = (id: string, list: Item[]): Item | undefined => {
+  for (const it of list) {
+    if (it.id === id) return it;
+    if (it.helpers) {
+      const found = findItemById(id, it.helpers as Item[]);
+      if (found) return found;
+    }
+  }
+  return undefined;
+};
+
 type StillItemProps = ThreeElements['mesh'] & {
   item: Item;
   origin?: [number, number, number];
@@ -41,13 +53,14 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
 
-  const [errors, setErrors] = React.useState([]);
+  const [errors, setErrors] = React.useState<any[]>([]);
   const [parentBBoxSize, setParentBBoxSize] = React.useState<[number, number, number]>([0, 0, 0]);
+
+  const isHelper = item.model === "mount-point";
 
   useEffect(() => {
     if (!ref.current) return;
     const box = computeBoundingBox(ref.current, 0, 0, 0);
-    // box.translate(new THREE.Vector3(origin[0], origin[1], origin[2]));
     if (isHelper) {
       helpersBoxes.set(item.id, box);
     } else {
@@ -64,20 +77,11 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     }
   }, [lastEdit]);
 
-  // useEffect(() => {
-  //   if (!ref.current) return;
-  //   const box = computeBoundingBox(ref.current);
-  //   isOverlapping.current = hasOverlapWithOthers(item.id, box);
-  // }, [lastEdit]);
-
-
   let color = colorProp;
 
   if (isOverlapping.current || errors.length > 0) {
     color = "#ff0000"; // Red color for overlapping items
   }
-
-  const isHelper = item.model === "mount-point";
 
   const gltf = isHelper ? null : useLoader(GLTFLoader, `/assets/models/libreria/${model}.glb`);
   const ref = useRef<THREE.Mesh>(null!);
@@ -109,26 +113,20 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     aoMap: "/assets/textures/Wood_032_ambientOcclusion.png",
   });
 
-  const t = woodTexture;
-  const repeat = 1;
-
-  t.map.repeat.set(repeat, repeat);
-  t.map.wrapS = THREE.RepeatWrapping;
-  t.map.wrapT = THREE.RepeatWrapping;
-
-  t.normalMap.repeat.set(repeat, repeat);
-  t.normalMap.wrapS = THREE.RepeatWrapping;
-  t.normalMap.wrapT = THREE.RepeatWrapping;
-
-  t.roughnessMap.repeat.set(repeat, repeat);
-  t.roughnessMap.wrapS = THREE.RepeatWrapping;
-  t.roughnessMap.wrapT = THREE.RepeatWrapping;
-
-  t.aoMap.repeat.set(repeat, repeat);
-  t.aoMap.wrapS = THREE.RepeatWrapping;
-  t.aoMap.wrapT = THREE.RepeatWrapping;
+  // Set texture wrapping once (not on every render)
+  React.useEffect(() => {
+    const textures = [woodTexture.map, woodTexture.normalMap, woodTexture.roughnessMap, woodTexture.aoMap];
+    textures.forEach(tex => {
+      tex.repeat.set(1, 1);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    });
+  }, [woodTexture]);
 
   // materiali (hover / selezione / collisione)
+  // NOTE: removed `lastEdit` from deps — it was causing ALL items to recreate
+  // materials on every pointer move during drag. `color` already changes when
+  // errors state changes (which is driven by behavior processing on lastEdit).
   React.useEffect(() => {
     clonedScene?.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
@@ -136,34 +134,23 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         mesh.castShadow = true;
         mesh.receiveShadow = true;
 
-        const mapColor =
-          customizationColor === "wood" ? "#000000" : "#eeeeee";
-
-        // let color = item.selected ? "#ffffff" : mapColor;
-
-        // if (item.selected) {
-        //   color = "#ffff00";
-        // }
-
         const mat = new THREE.MeshStandardMaterial({
-          map: customizationColor === "wood" ? t.map : undefined,
-          normalMap: t.normalMap,
+          map: customizationColor === "wood" ? woodTexture.map : undefined,
+          normalMap: woodTexture.normalMap,
           normalScale: new THREE.Vector2(4, 4),
-          roughnessMap: t.roughnessMap,
-          aoMap: t.aoMap,
+          roughnessMap: woodTexture.roughnessMap,
+          aoMap: woodTexture.aoMap,
           roughness: customizationColor === "wood" ? 3 : 2,
           metalness: customizationColor === "wood" ? 0 : 0.1,
-          color: color,// new THREE.Color(color),
+          color: color,
           emissive: emissiveColor,
           emissiveIntensity: emissiveIntensity,
-
         });
-
 
         mesh.material = mat;
       }
     });
-  }, [clonedScene, item.selected, customizationColor, t, lastEdit, color]);
+  }, [clonedScene, customizationColor, woodTexture, color, emissiveColor, emissiveIntensity]);
 
 
   const processBehavior = (behavior: any, boxesToCollide, returnObject = false, scale: number[] = [0, 0, 0]) => {
@@ -206,34 +193,13 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     // });
 
     const overlap = hasOverlapWithOthers(item.id, testBox, boxesToCollide);
-    console.log("processBehavior", { itemId: item.id, behaviorType: behavior.type, overlap });
     if (!overlap) {
       return null;
     }
 
 
-    // I mount-point sono figli annidati, non top-level in items.
-    // Cerca ricorsivamente in tutti gli items e i loro children.
-    const findItemById = (id: string, list: Item[]): Item | undefined => {
-      for (const it of list) {
-        if (it.id === id) return it;
-        if (it.helpers) {
-          const found = findItemById(id, it.helpers);
-          if (found) return found;
-        }
-      }
-      return undefined;
-    };
-
-
     const objCollided = findItemById(overlap, items);
-    console.log(behavior.rules.targets, objCollided)
-    if (objCollided) {
-      console.log(behavior.rules.targets, objCollided.model)
-    }
     if (objCollided && behavior.rules.targets?.includes(objCollided.model)) {
-      console.log("Behavior rule matched for item", item.id, "behavior", behavior, "collided with", objCollided.model);
-
       return returnObject ? objCollided : overlap;
     } else {
       return null;
@@ -260,10 +226,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     const behaviorsToProcess = item.behaviors.filter(b => b.type !== "initialPosition" || (b.type === "initialPosition" && !b.passed));
     const initialPositionBehaviors = item.behaviors.find(b => b.type === "initialPosition" && !b.passed);
 
-    if (item.name == "Kit evolutivo medium") {
-      console.log(item.behaviors)
-      console.log(initialPositionBehaviors)
-    }
     if (initialPositionBehaviors && initialPositionBehaviors!.type === "initialPosition" && !initialPositionBehaviors!.passed) {
 
       const target = initialPositionBehaviors.rules.targets[0];
@@ -286,7 +248,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     behaviorsToProcess.forEach((behavior, index) => {
       if (behavior.type === "addItem") {
         const result = processBehavior(behavior, helpersBoxes);
-        console.log("Processing addItem behavior for item", item.id, "behavior", behavior, "result", result);
         results.push(result);
       }
 
@@ -325,7 +286,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
       if (behavior.type === "hideGroupItem" && movingItemId) {
         const result = processBehavior(behavior, colliderBoxes);
-        console.log("Processing hideGroupItem for item", item.id, "behavior", behavior, "result", result);
         editItem(item.id, {
           items: item.items?.map((item, index) => index == behavior.rules.index ? {
             ...item,
@@ -349,11 +309,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
       }
     });
 
-    if (item.model == "mensola-base60") {
-      console.log(results);
-    }
-
-    // const e = results.filter(r => !!r);
     setErrors(e);
 
 
@@ -361,27 +316,21 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   }, [lastEdit]);
 
 
-  // TODO: provare a spostare in movingitem
+  // snapToHelper: skip only when THIS item is being dragged
   useFrame(() => {
-    if (!item.behaviors || ["daylight", "nightlight"].includes(lightingPreset)) return;
-    item.behaviors.forEach((behavior, index) => {
-      if (movingItemId !== item.id) {
-        if (behavior.type === "snapToHelper") {
-          const result = processBehavior(behavior, helpersBoxes, true, behavior.rules.scale ?? [0, 0, 0]);
-          if (result && result.id) {
-            const box = helpersBoxes.get(result!.id);
-            console.log("Snap to helper result for item", item.id, "behavior", behavior, "result", box);
-            if (item.position[0] !== box?.min.x || item.position[1] !== box?.min.y || item.position[2] !== box?.min.z) {
-              editItem(item.id, {
-                position: [box?.min.x, box?.min.y, box?.min.z]
-              });
-            }
-          }
-
+    if (!item.behaviors || movingItemId === item.id || ["daylight", "nightlight"].includes(lightingPreset)) return;
+    for (const behavior of item.behaviors) {
+      if (behavior.type !== "snapToHelper") continue;
+      const result = processBehavior(behavior, helpersBoxes, true, behavior.rules.scale ?? [0, 0, 0]);
+      if (result && result.id) {
+        const box = helpersBoxes.get(result.id);
+        if (box && (item.position[0] !== box.min.x || item.position[1] !== box.min.y || item.position[2] !== box.min.z)) {
+          editItem(item.id, {
+            position: [box.min.x, box.min.y, box.min.z]
+          });
         }
       }
-
-    });
+    }
   });
 
   const adjustedPosition = React.useMemo(() => {

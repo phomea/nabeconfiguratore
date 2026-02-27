@@ -105,24 +105,16 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
 
 
   const dropZoneBoxesEntry = dropZoneBoxes.get(zoneKey);
+  if (!dropZoneBoxesEntry) return null;
 
-  console.log(dropZoneBoxesEntry!.box);
+  const size = dropZoneBoxesEntry.box.getSize(new THREE.Vector3());
+  const center = dropZoneBoxesEntry.box.getCenter(new THREE.Vector3());
 
-  const size = dropZoneBoxesEntry!.box.getSize(new THREE.Vector3());
-  const center = dropZoneBoxesEntry!.box.getCenter(new THREE.Vector3());
-
-  // se vuoi, puoi vedere cosa stai usando:
-  console.log("DropZone box:", {
-    min: dropZoneBoxesEntry!.box.min.toArray(),
-    max: dropZoneBoxesEntry!.box.max.toArray(),
-    center: center.clone().sub(new THREE.Vector3(...parentPosition)).toArray(), // posizione relativa al genitore
-    size: size.toArray(),
-  });
   return (
     <group>
       <mesh
         ref={ref}
-        position={center.clone().sub(new THREE.Vector3(...parentPosition))} // posizione relativa al genitore
+        position={[center.x - parentPosition[0], center.y - parentPosition[1], center.z - parentPosition[2]]}
         raycast={() => null}
         visible={movingItemId !== parentId}
       >
