@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import {
   colliderBoxes,
   dropZoneBoxes,
+  zoneOccupants,
   useItems,
 } from "../context/ItemsContext";
 
@@ -87,13 +88,29 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     const entry = dropZoneBoxes.get(zoneKey);
     if (!entry) return false;
 
+    // Expand zone box slightly to handle thin zones (e.g. z-scale 0.001)
+    const expandedBox = entry.box.clone().expandByScalar(0.02);
+
     for (const [colliderId, colliderBox] of colliderBoxes) {
       if (colliderId === parentId) continue;
       if (colliderId === movingItemId) continue;
-      if (colliderBox.intersectsBox(entry.box)) {
+      if (colliderBox.intersectsBox(expandedBox)) {
         // Only count as occupied if the intersecting item has a zoneType
         // matching this zone's acceptTypes (e.g. a mensola doesn't occupy an "expansion" zone)
         const occupyingItem = items.find(i => i.id === colliderId);
+        if (occupyingItem?.zoneType && zone.acceptTypes.includes(occupyingItem.zoneType)) {
+          return true;
+        }
+      }
+    }
+    // Also check via zoneOccupants: use occupant's collider box against expanded zone
+    for (const [, occupantId] of zoneOccupants) {
+      if (occupantId === movingItemId) continue;
+      if (occupantId === parentId) continue;
+      const occupantBox = colliderBoxes.get(occupantId);
+      if (!occupantBox) continue;
+      if (occupantBox.intersectsBox(expandedBox)) {
+        const occupyingItem = items.find(i => i.id === occupantId);
         if (occupyingItem?.zoneType && zone.acceptTypes.includes(occupyingItem.zoneType)) {
           return true;
         }

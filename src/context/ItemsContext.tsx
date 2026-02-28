@@ -383,11 +383,13 @@ const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeIt
         if (claimedZoneKeys.has(zoneKey)) continue;
 
         // Check if zone is already occupied by a compatible item
+        // Expand zone box slightly to handle thin zones (e.g. z-scale 0.001)
+        const expandedBox = entry.box.clone().expandByScalar(0.02);
         let occupied = false;
         for (const [colliderId, colliderBox] of colliderBoxes) {
             if (colliderId === excludeItemId) continue;
             if (colliderId === entry.parentId) continue;
-            if (colliderBox.intersectsBox(entry.box)) {
+            if (colliderBox.intersectsBox(expandedBox)) {
                 // Only count as occupied if the item has a zoneType matching acceptTypes
                 const occupyingItem = sceneItems.find(i => i.id === colliderId);
                 if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
@@ -396,16 +398,19 @@ const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeIt
                 }
             }
         }
-        // Also check via zoneOccupants: if any overlapping zone has a registered occupant,
-        // consider this position taken (handles overlapping zones from different parents)
+        // Also check via zoneOccupants: use occupant's collider box against expanded zone
         if (!occupied) {
-            for (const [otherZoneKey, occupantId] of zoneOccupants) {
+            for (const [, occupantId] of zoneOccupants) {
                 if (excludeItemId && occupantId === excludeItemId) continue;
-                const otherEntry = dropZoneBoxes.get(otherZoneKey);
-                if (!otherEntry) continue;
-                if (otherEntry.box.intersectsBox(entry.box)) {
-                    occupied = true;
-                    break;
+                if (occupantId === entry.parentId) continue;
+                const occupantBox = colliderBoxes.get(occupantId);
+                if (!occupantBox) continue;
+                if (occupantBox.intersectsBox(expandedBox)) {
+                    const occupyingItem = sceneItems.find(i => i.id === occupantId);
+                    if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+                        occupied = true;
+                        break;
+                    }
                 }
             }
         }

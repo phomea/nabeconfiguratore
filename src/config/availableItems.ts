@@ -255,6 +255,18 @@ export const availableItems: Item[] = [
         scale: [0, 0.7, 0.001],
         acceptTypes: ["cubo"],
       },
+      {
+        direction: "expansion-bottom-left-cubo",
+        offset: [-0.625, -0.75, 0.01],
+        scale: [0, 0.7, 0.001],
+        acceptTypes: ["cubo"],
+      },
+      {
+        direction: "expansion-bottom-right-cubo",
+        offset: [0.625, -0.75, 0.01],
+        scale: [0, 0.7, 0.001],
+        acceptTypes: ["cubo"],
+      },
     ],
     items: [
       {
