@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AccumulativeShadows, ArcballControls, Box, ContactShadows, Environment, FirstPersonControls, Grid, MapControls, OrbitControls, Plane, RandomizedLight, Sphere, Stage, Torus, useGLTF } from '@react-three/drei'
 import { EffectComposer, N8AO, Outline } from '@react-three/postprocessing'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { bumpMap, roughness } from 'three/tsl'
+import { bumpMap, max, roughness } from 'three/tsl'
 import { colliderBoxes, helpersBoxes, useItems } from './context/ItemsContext'
 import { useFrame, useLoader } from '@react-three/fiber'
 
@@ -107,7 +107,7 @@ export default function Scene3D() {
 
     const { lightingPreset, movingObject } = useCustomization();
 
-    const { items, lastEdit } = useItems();
+    const { items, lastEdit, movingItemId } = useItems();
 
 
     const sceneObjectsGroupRef = useRef();
@@ -162,8 +162,23 @@ export default function Scene3D() {
 
     const controlsRef = useRef(null)
 
+    const boxSize = bboxScene?.current.getSize(new THREE.Vector3());
+
     const fixedTarget = new THREE.Vector3(0, 0, 0)    // esempio: altezza 1, Z 0
-    const fixedCamera = new THREE.Vector3(-1, 1, 3)    // posizione “base” della camera
+
+    const fixedCamera = useRef(new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3)))    // posizione “base” della camera
+
+
+    const [maxDistance, setMaxDistance] = useState(6)
+
+    // const fixedCamera = new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3))    // posizione “base” della camera
+
+
+
+    useEffect(() => {
+        if (movingItemId) return;
+        fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3));
+    }, [boxSize?.x, boxSize?.y, boxSize?.z, items, movingItemId]);
 
     useFrame(() => {
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
@@ -175,15 +190,20 @@ export default function Scene3D() {
         const t = controls.target
         const c = controls.object.position
 
+
+
         // const newx = t.x - bboxScene.current.getCenter(new THREE.Vector3()).x
         // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
 
-        c.set(c.x, c.y, c.z)
+
+        c.set(c.x, c.y, fixedCamera.current.z)
 
         // consenti il pan solo lungo X
-        t.set(c.x / 3 * 2, c.y / 2, fixedTarget.z)
-        // t.set(c.x, c.y / 2, fixedTarget.z)
+        // t.set(c.x / 3 * 2, c.y / 2, t.z)
+        t.set(c.x, c.y / 2, t.z)
 
+
+        // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
         // t.set(center.x, center.y, fixedTarget.z)
 
         controls.update()
@@ -272,10 +292,11 @@ export default function Scene3D() {
                 maxPolarAngle={Math.PI / 2}
                 minAzimuthAngle={-Math.PI / 6}
                 maxAzimuthAngle={Math.PI / 6}
-                maxDistance={3}
+                maxDistance={6}
                 minDistance={1.5}
                 minZoom={100}
                 target={[2, 0, 0]}
+
                 enableZoom={cameraType === "perspective" && lightingPreset !== "none"}
                 mouseButtons={
                     cameraType === "perspective" && lightingPreset !== "none"

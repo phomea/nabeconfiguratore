@@ -59,14 +59,17 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (entry.parentId === item.id) continue;
             if (!entry.zone.acceptTypes.includes(item.zoneType)) continue;
 
-            // Check if zone is occupied by another item (not the dragged one)
+            // Check if zone is occupied by a compatible item (matching zoneType)
             let occupied = false;
             for (const [colliderId, colliderBox] of colliderBoxes) {
                 if (colliderId === item.id) continue;
                 if (colliderId === entry.parentId) continue;
                 if (colliderBox.intersectsBox(entry.box)) {
-                    occupied = true;
-                    break;
+                    const occupyingItem = items.find(i => i.id === colliderId);
+                    if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+                        occupied = true;
+                        break;
+                    }
                 }
             }
             if (occupied) continue;

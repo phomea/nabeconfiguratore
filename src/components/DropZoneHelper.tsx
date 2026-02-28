@@ -91,7 +91,12 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
       if (colliderId === parentId) continue;
       if (colliderId === movingItemId) continue;
       if (colliderBox.intersectsBox(entry.box)) {
-        return true;
+        // Only count as occupied if the intersecting item has a zoneType
+        // matching this zone's acceptTypes (e.g. a mensola doesn't occupy an "expansion" zone)
+        const occupyingItem = items.find(i => i.id === colliderId);
+        if (occupyingItem?.zoneType && zone.acceptTypes.includes(occupyingItem.zoneType)) {
+          return true;
+        }
       }
     }
     return false;

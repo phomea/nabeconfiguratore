@@ -29,7 +29,7 @@ export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             return () => (
                 <PerspectiveCamera
                     makeDefault
-                    position={[-2, 1, 3]}
+                    position={[0, 1, 2]}
                     fov={50}
                 />
             );

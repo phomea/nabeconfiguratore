@@ -38,6 +38,9 @@ export type IItemBehavior = {
     targets: string[];
     position?: [number, number, number];
     offset?: [number, number, number];
+    axis?: "x" | "y" | "z";
+    scale?: [number, number, number];
+    index?: number;
   };
   items?: Partial<Item>[];
 };
