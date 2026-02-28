@@ -1,7 +1,7 @@
 // useCustomDraggable.ts
 import * as THREE from "three";
 
-import { colliderBoxes, computeBoundingBox, dropZoneBoxes, hasOverlapWithOthers, helpersBoxes, useItems } from "../context/ItemsContext";
+import { colliderBoxes, computeBoundingBox, dropZoneBoxes, hasOverlapWithOthers, helpersBoxes, zoneOccupants, useItems } from "../context/ItemsContext";
 import { useEffect, useRef } from "react";
 
 import { Item } from "../types/Item";
@@ -72,6 +72,22 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     }
                 }
             }
+            // Also check via zoneOccupants: if any overlapping zone has a registered occupant,
+            // consider this position taken (handles overlapping zones from different parents)
+            if (!occupied) {
+                for (const [otherZoneKey, occupantId] of zoneOccupants) {
+                    if (occupantId === item.id) continue;
+                    const otherEntry = dropZoneBoxes.get(otherZoneKey);
+                    if (!otherEntry) continue;
+                    // Skip zones belonging to the dragged item (they move with it, their occupants are irrelevant)
+                    if (otherEntry.parentId === item.id) continue;
+                    if (otherEntry.box.intersectsBox(entry.box)) {
+                        occupied = true;
+                        break;
+                    }
+                }
+            }
+
             if (occupied) continue;
 
             const expandedZone = entry.box.clone().expandByScalar(0.05);
@@ -162,6 +178,11 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                 // Check if we're over a compatible drop zone
                 const hoveredZoneKey = findOverlappingDropZone();
 
+                // Clear old zone occupancy for this item
+                for (const [zk, occupantId] of zoneOccupants) {
+                    if (occupantId === item.id) { zoneOccupants.delete(zk); break; }
+                }
+
                 if (hoveredZoneKey) {
                     // Snap to drop zone
                     const entry = dropZoneBoxes.get(hoveredZoneKey);
@@ -172,6 +193,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                             entry.box.min.z,
                         ];
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
+                        zoneOccupants.set(hoveredZoneKey, item.id!);
                         editItem(item.id, { position: snapPos });
                         setLastEdit((prev) => prev + 1);
                     }

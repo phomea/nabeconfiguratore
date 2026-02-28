@@ -25,6 +25,7 @@ export type DropZone = {
   offset: [number, number, number];
   scale?: [number, number, number];
   acceptTypes: string[];
+  cascade?: boolean;
 };
 
 export type IItemBehavior = {

@@ -73,6 +73,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const lastState = prevState.pop();
         if (lastState) {
             claimedZoneKeys.clear();
+            zoneOccupants.clear();
             setItems(lastState || []);
             setPrevState([...prevState]);
         }
@@ -138,6 +139,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const removeItem = (id: string) => {
         claimedZoneKeys.clear();
+        // Remove this item from zone occupancy
+        for (const [zk, occupantId] of zoneOccupants) {
+            if (occupantId === id) { zoneOccupants.delete(zk); break; }
+        }
         colliderBoxes.delete(id);
         setPrevState(prev => [...prev, items]);
 
@@ -153,7 +158,74 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const editItem = (id: string, updatedFields: Partial<Item>, update = true) => {
         setPrevState(prev => [...prev, items]);
 
-        setItems(prevItems => prevItems.map(item => item.id === id ? { ...item, ...updatedFields } : item));
+        setItems(prevItems => {
+            let updatedItems = prevItems.map(item =>
+                item.id === id ? { ...item, ...updatedFields } : item
+            );
+
+            // Cascade position changes to items in drop zones
+            if (updatedFields.position) {
+                const oldItem = prevItems.find(i => i.id === id);
+                if (oldItem) {
+                    const dx = updatedFields.position[0] - oldItem.position[0];
+                    const dy = updatedFields.position[1] - oldItem.position[1];
+                    const dz = updatedFields.position[2] - oldItem.position[2];
+
+                    if (dx !== 0 || dy !== 0 || dz !== 0) {
+                        // BFS: find all descendants recursively
+                        const descendants = new Set<string>();
+                        const queue = [id];
+                        while (queue.length > 0) {
+                            const pid = queue.shift()!;
+                            for (const childId of findItemsInDropZones(pid)) {
+                                if (!descendants.has(childId)) {
+                                    descendants.add(childId);
+                                    queue.push(childId);
+                                }
+                            }
+                        }
+
+                        if (descendants.size > 0) {
+                            const deltaVec = new THREE.Vector3(dx, dy, dz);
+
+                            // Update React positions
+                            updatedItems = updatedItems.map(item => {
+                                if (!descendants.has(item.id)) return item;
+                                return {
+                                    ...item,
+                                    position: [
+                                        item.position[0] + dx,
+                                        item.position[1] + dy,
+                                        item.position[2] + dz,
+                                    ] as [number, number, number],
+                                };
+                            });
+
+                            // Update collider boxes synchronously (for smooth drag)
+                            for (const childId of descendants) {
+                                const box = colliderBoxes.get(childId);
+                                if (box) box.translate(deltaVec);
+                            }
+
+                            // Update drop zone boxes of descendants
+                            for (const [, entry] of dropZoneBoxes) {
+                                if (descendants.has(entry.parentId)) {
+                                    entry.box.translate(deltaVec);
+                                    entry.parentPosition = [
+                                        entry.parentPosition[0] + dx,
+                                        entry.parentPosition[1] + dy,
+                                        entry.parentPosition[2] + dz,
+                                    ];
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return updatedItems;
+        });
+
         if (update) {
             setLastEdit(prev => prev + 1);
         }
@@ -202,6 +274,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // (before StillItem mounts and the real collider box is registered)
         if (placedZoneKey) {
             claimedZoneKeys.add(placedZoneKey);
+            zoneOccupants.set(placedZoneKey, newItem.id!);
         }
 
         setPrevState(prev => [...prev, items]);
@@ -282,6 +355,23 @@ type DropZoneEntry = {
     parentPosition: [number, number, number];
 };
 const dropZoneBoxes = new Map<string, DropZoneEntry>();
+// Explicit mapping: zoneKey → itemId (set when items are placed into zones)
+const zoneOccupants = new Map<string, string>();
+
+// Find all items placed in cascade-enabled drop zones of the given parent
+const findItemsInDropZones = (parentId: string): string[] => {
+    const childIds: string[] = [];
+    for (const [zoneKey, itemId] of zoneOccupants) {
+        const entry = dropZoneBoxes.get(zoneKey);
+        if (!entry) continue;
+        if (entry.parentId !== parentId) continue;
+        if (!entry.zone.cascade) continue;
+        if (!childIds.includes(itemId)) {
+            childIds.push(itemId);
+        }
+    }
+    return childIds;
+};
 
 const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeItemId?: string): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
     const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> = [];
@@ -306,6 +396,20 @@ const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeIt
                 }
             }
         }
+        // Also check via zoneOccupants: if any overlapping zone has a registered occupant,
+        // consider this position taken (handles overlapping zones from different parents)
+        if (!occupied) {
+            for (const [otherZoneKey, occupantId] of zoneOccupants) {
+                if (excludeItemId && occupantId === excludeItemId) continue;
+                const otherEntry = dropZoneBoxes.get(otherZoneKey);
+                if (!otherEntry) continue;
+                if (otherEntry.box.intersectsBox(entry.box)) {
+                    occupied = true;
+                    break;
+                }
+            }
+        }
+
         if (occupied) continue;
 
         available.push({
@@ -372,4 +476,4 @@ const hasOverlapWithOthers = (id: string, box: THREE.Box3, boxes: Map<string, TH
 };
 
 
-export { colliderBoxes, helpersBoxes, dropZoneBoxes, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };
+export { colliderBoxes, helpersBoxes, dropZoneBoxes, zoneOccupants, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };
