@@ -4,6 +4,7 @@ import { Base, Geometry, Subtraction } from "@react-three/csg";
 import React, { useEffect, useRef } from "react";
 import { ThreeEvent, extend, useFrame, useLoader } from "@react-three/fiber";
 
+import { MODEL_BASE_PATH } from "../../../config/assets";
 import { GLTFLoader } from "three/examples/jsm/Addons.js";
 import { useCustomization } from "../../../context/CustomizationContext";
 import { useTexture } from "@react-three/drei";
@@ -15,7 +16,7 @@ interface LibreriaProps {
 }
 
 const Mensola = ({ onHover, ...props }: LibreriaProps) => {
-    const gltf = useLoader(GLTFLoader, "/assets/models/libreria/mensola.glb");
+    const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/mensola.glb`);
     const [hover, setHover] = React.useState(false);
 
     const ref = useRef<THREE.Mesh>(null!)

@@ -1,17 +1,17 @@
 import * as THREE from "three";
 
 import { DropZone, Item } from "../types/Item";
+export type { Item } from "../types/Item";
 import { useEffect, useRef, useState } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 
+import { COLLISION, DROP_ZONE } from "../config/config";
+import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
-import { useCustomization } from "./CustomizationContext";
 import { useLoader } from "@react-three/fiber";
-
-const EPSILON = 0.001;
 
 
 type ItemsContextType = {
@@ -26,7 +26,6 @@ type ItemsContextType = {
     selectedItems: string[];
     setSelectedItems: React.Dispatch<React.SetStateAction<string[]>>;
     updateSelectedItems: (id?: string) => void;
-
 
     groupItems: (parentId: string, childItems: string[]) => void;
     ungroupItems: (parentId: string) => void;
@@ -58,18 +57,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
 
-    // useEffect(() => {
-    //     console.log("Items updated:", items);
-
-    //     prevState?.push([items]);
-    //     if (prevState.length > 10) {
-    //         prevState.shift();
-    //     }
-    //     setPrevState([...prevState]);
-    // }, [items]);
-
     const undo = () => {
-        // const currentState = prevState.pop();
         const lastState = prevState.pop();
         if (lastState) {
             claimedZoneKeys.clear();
@@ -91,66 +79,38 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [prevState]);
-    // Preload dei modelli GLB
+
+    // Preload assets (models, textures, fonts)
     useEffect(() => {
+        // Library item models
         availableItems.forEach(item => {
-            useLoader.preload(GLTFLoader, `/assets/models/libreria/${item.model}.glb`);
+            useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
         });
 
+        // Prop & extra models
+        PROP_MODELS.forEach(m => useGLTF.preload(`/assets/models/${m}.glb`));
+        EXTRA_MODELS.forEach(m => useGLTF.preload(`/assets/${m}.glb`));
 
-        useGLTF.preload(`/assets/models/props/cuscino.glb`);
-        useGLTF.preload(`/assets/models/props/peluche-foca.glb`);
-        useGLTF.preload(`/assets/models/props/peluche-ornitorinco.glb`);
-        useGLTF.preload(`/assets/models/props/peluche-palla.glb`);
-        useGLTF.preload(`/assets/models/props/poltrona.glb`);
-        useGLTF.preload(`/assets/models/props/sgabello-v2.glb`);
-        useGLTF.preload(`/assets/models/props/tv.glb`);
-        useGLTF.preload(`/assets/omino.glb`);
-        useGLTF.preload(`/assets/models/piante.glb`);
+        // Textures
+        useTexture.preload(Object.values(WOOD_TEXTURES));
+        useTexture.preload([...FLOOR_TEXTURES]);
+        useTexture.preload([...WALL_TEXTURES]);
 
-
-
-
-        useTexture.preload([
-            '/assets/textures/Wood_032_basecolor.png',
-            '/assets/textures/Wood_032_height.png',
-            '/assets/textures/Wood_032_normal.png',
-            '/assets/textures/Wood_032_roughness.png',
-            '/assets/textures/Wood_032_ambientOcclusion.png',
-        ]);
-        useTexture.preload([
-            '/assets/textures/floor/wood_floor_diff_4k.jpg',
-            '/assets/textures/floor/wood_floor_disp_4k.png',
-            '/assets/textures/floor/wood_floor_rough_4k.exr'
-        ]);
-        useTexture.preload([
-            '/assets/textures/wall/beige_wall_001_diff_4k.jpg',
-            '/assets/textures/wall/beige_wall_001_disp_4k.png',
-            '/assets/textures/wall/beige_wall_001_rough_4k.jpg'
-        ]);
-
-
-        // Preload del font di Troika (usato da <Text> in DimensionLine)
+        // Font (used by <Text> in DimensionLine)
         preloadFont(
-            { characters: '0123456789., m' },
-            () => { /* font pronto */ }
+            { characters: FONT_PRELOAD_CHARS },
+            () => { /* font ready */ }
         );
     }, []);
 
     const removeItem = (id: string) => {
         claimedZoneKeys.clear();
-        // Remove this item from zone occupancy
         for (const [zk, occupantId] of zoneOccupants) {
             if (occupantId === id) { zoneOccupants.delete(zk); break; }
         }
         colliderBoxes.delete(id);
         setPrevState(prev => [...prev, items]);
-
-        setItems(prevItems => {
-
-            const newItems = prevItems.filter(item => item.id !== id);
-            return newItems;
-        });
+        setItems(prevItems => prevItems.filter(item => item.id !== id));
         setSelectedItems(prevSelected => prevSelected.filter(selectedId => selectedId !== id));
         setLastEdit(prev => prev + 1);
     };
@@ -188,7 +148,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                         if (descendants.size > 0) {
                             const deltaVec = new THREE.Vector3(dx, dy, dz);
 
-                            // Update React positions
                             updatedItems = updatedItems.map(item => {
                                 if (!descendants.has(item.id)) return item;
                                 return {
@@ -252,26 +211,22 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 }
 
                 if (zonesExist && item.movementMode === "zone-locked") {
-                    // Zones exist but all occupied: don't insert zone-locked item
                     console.warn("No available zones for zone-locked item:", item.name);
                     return;
                 }
-                // If no zones exist at all, allow placement at default position (first item of this type)
             }
         }
 
+        const now = Date.now().toString();
         const newItem: Item = {
             ...item,
-            id: Date.now().toString(),
+            id: now,
             position: position as [number, number, number],
-            items: item.items ? item.items.map(child => ({ ...child, id: Date.now().toString() + Math.random().toString() })) : [],
-            helpers: item.helpers ? item.helpers.map(child => ({ ...child, id: Date.now().toString() + Math.random().toString() })) : [],
+            items: item.items ? item.items.map(child => ({ ...child, id: now + Math.random().toString() })) : [],
+            helpers: item.helpers ? item.helpers.map(child => ({ ...child, id: now + Math.random().toString() })) : [],
             dropZones: item.dropZones ? [...item.dropZones] : undefined,
-
         };
 
-        // Mark this zone as claimed so subsequent addItem calls skip it
-        // (before StillItem mounts and the real collider box is registered)
         if (placedZoneKey) {
             claimedZoneKeys.add(placedZoneKey);
             zoneOccupants.set(placedZoneKey, newItem.id!);
@@ -282,32 +237,47 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLastEdit(prev => prev + 1);
     };
 
-
     const ungroupItems = (parentId: string) => {
         setPrevState(prev => [...prev, items]);
         const parent = items.find(item => item.id === parentId);
         if (!parent || !parent.items) return;
-        const childItems = parent.items.map(child => ({ ...child, position: child.position.map((coord, index) => coord + parent.position[index]) as [number, number, number] }));
-        setItems(prevItems => [...prevItems.filter(item => item.id !== parentId), { ...parent, items: [] }, ...childItems]);
+        const childItems = parent.items.map(child => ({
+            ...child,
+            position: child.position.map((coord, index) => coord + parent.position[index]) as [number, number, number]
+        }));
+        setItems(prevItems => [
+            ...prevItems.filter(item => item.id !== parentId),
+            { ...parent, items: [] },
+            ...childItems
+        ]);
     };
 
     const groupItems = (parentId: string, childItems: string[]) => {
         setPrevState(prev => [...prev, items]);
         const childrens = items.filter(item => childItems.some(childId => childId === item.id));
         const parent = items.find(item => item.id === parentId);
-
         if (!parent) return;
 
         const updatedParent = {
             ...parent,
-            items: [...(parent.items || []), ...childrens.map(child => ({ ...child, position: child.position.map((coord, index) => coord - parent.position[index]) as [number, number, number], selected: false }))]
+            items: [
+                ...(parent.items || []),
+                ...childrens.map(child => ({
+                    ...child,
+                    position: child.position.map((coord, index) => coord - parent.position[index]) as [number, number, number],
+                    selected: false
+                }))
+            ]
         };
 
         colliderBoxes.delete(parentId);
         childItems.forEach(childId => colliderBoxes.delete(childId));
-        setItems(prevItems => prevItems.map(item => item.id === parentId ? updatedParent : item).filter(item => !childItems.some(childId => childId === item.id)));
+        setItems(prevItems =>
+            prevItems
+                .map(item => item.id === parentId ? updatedParent : item)
+                .filter(item => !childItems.includes(item.id))
+        );
     };
-
 
     const updateSelectedItems = (id?: string) => {
         if (!id) {
@@ -330,8 +300,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return item ? item.model : null;
     }
 
-
-
     return (
         <ItemsContext.Provider value={{ items, setItems, addItem, editItem, getAvailableItems: () => availableItems, selectedItems, setSelectedItems, updateSelectedItems, groupItems, ungroupItems, removeItem, updateItems, lastEdit, setLastEdit, movingItemId, setMovingItemId, hoveredDropZoneKey, setHoveredDropZoneKey, prevState, undo, getItemType }}>
             {children}
@@ -342,23 +310,23 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 export const useItems = () => React.useContext(ItemsContext);
 
 
-
-
+// ─── Module-level collision data structures ─────────────────────
 const colliderBoxes = new Map<string, THREE.Box3>();
 const helpersBoxes = new Map<string, THREE.Box3>();
 const claimedZoneKeys = new Set<string>();
 
-type DropZoneEntry = {
+export type DropZoneEntry = {
     box: THREE.Box3;
     zone: DropZone;
     parentId: string;
     parentPosition: [number, number, number];
 };
 const dropZoneBoxes = new Map<string, DropZoneEntry>();
-// Explicit mapping: zoneKey → itemId (set when items are placed into zones)
 const zoneOccupants = new Map<string, string>();
 
-// Find all items placed in cascade-enabled drop zones of the given parent
+// ─── Zone utility functions ─────────────────────────────────────
+
+/** Find all items placed in cascade-enabled drop zones of the given parent */
 const findItemsInDropZones = (parentId: string): string[] => {
     const childIds: string[] = [];
     for (const [zoneKey, itemId] of zoneOccupants) {
@@ -373,49 +341,66 @@ const findItemsInDropZones = (parentId: string): string[] => {
     return childIds;
 };
 
-const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeItemId?: string): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
+/**
+ * Check if a zone is occupied by a compatible item.
+ * Shared logic used by findAvailableZones, findOverlappingDropZone, and DropZoneHelper.
+ */
+const isZoneOccupied = (
+    entry: DropZoneEntry,
+    excludeIds: string[],
+    sceneItems?: Item[],
+): boolean => {
+    const expandedBox = entry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
+
+    // Check collider box intersection
+    for (const [colliderId, colliderBox] of colliderBoxes) {
+        if (excludeIds.includes(colliderId)) continue;
+        if (colliderId === entry.parentId) continue;
+        if (colliderBox.intersectsBox(expandedBox)) {
+            if (sceneItems) {
+                const occupyingItem = sceneItems.find(i => i.id === colliderId);
+                if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+    }
+
+    // Check via zoneOccupants (occupant's collider box against expanded zone)
+    for (const [, occupantId] of zoneOccupants) {
+        if (excludeIds.includes(occupantId)) continue;
+        if (occupantId === entry.parentId) continue;
+        const occupantBox = colliderBoxes.get(occupantId);
+        if (!occupantBox) continue;
+        if (occupantBox.intersectsBox(expandedBox)) {
+            if (sceneItems) {
+                const occupyingItem = sceneItems.find(i => i.id === occupantId);
+                if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+    }
+
+    return false;
+};
+
+const findAvailableZones = (
+    zoneType: string,
+    sceneItems: Item[] = [],
+    excludeItemId?: string,
+): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
     const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> = [];
+    const excludeIds = excludeItemId ? [excludeItemId] : [];
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
-
-        // Skip zones claimed by a recent addItem (before StillItem mounts)
         if (claimedZoneKeys.has(zoneKey)) continue;
-
-        // Check if zone is already occupied by a compatible item
-        // Expand zone box slightly to handle thin zones (e.g. z-scale 0.001)
-        const expandedBox = entry.box.clone().expandByScalar(0.02);
-        let occupied = false;
-        for (const [colliderId, colliderBox] of colliderBoxes) {
-            if (colliderId === excludeItemId) continue;
-            if (colliderId === entry.parentId) continue;
-            if (colliderBox.intersectsBox(expandedBox)) {
-                // Only count as occupied if the item has a zoneType matching acceptTypes
-                const occupyingItem = sceneItems.find(i => i.id === colliderId);
-                if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                    occupied = true;
-                    break;
-                }
-            }
-        }
-        // Also check via zoneOccupants: use occupant's collider box against expanded zone
-        if (!occupied) {
-            for (const [, occupantId] of zoneOccupants) {
-                if (excludeItemId && occupantId === excludeItemId) continue;
-                if (occupantId === entry.parentId) continue;
-                const occupantBox = colliderBoxes.get(occupantId);
-                if (!occupantBox) continue;
-                if (occupantBox.intersectsBox(expandedBox)) {
-                    const occupyingItem = sceneItems.find(i => i.id === occupantId);
-                    if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                        occupied = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (occupied) continue;
+        if (isZoneOccupied(entry, excludeIds, sceneItems)) continue;
 
         available.push({
             zoneKey,
@@ -429,45 +414,41 @@ const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeIt
     return available;
 };
 
+// ─── Collision utility functions ────────────────────────────────
 
 const computeBoundingBox = (
     object: THREE.Object3D,
-    shrinkX = 0.01,
-    shrinkY = 0.005,
-    shrinkZ = 0.01
+    shrinkX = COLLISION.shrink.x,
+    shrinkY = COLLISION.shrink.y,
+    shrinkZ = COLLISION.shrink.z,
 ) => {
     const box = new THREE.Box3().setFromObject(object);
-
     const size = new THREE.Vector3();
     box.getSize(size);
 
-    const halfX = size.x / 2;
-    const halfY = size.y / 2;
-    const halfZ = size.z / 2;
-
-    const sx = Math.min(shrinkX, halfX);
-    const sy = Math.min(shrinkY, halfY);
-    const sz = Math.min(shrinkZ, halfZ);
+    const sx = Math.min(shrinkX, size.x / 2);
+    const sy = Math.min(shrinkY, size.y / 2);
+    const sz = Math.min(shrinkZ, size.z / 2);
 
     box.min.x += sx;
     box.max.x -= sx;
-
     box.min.y += sy;
     box.max.y -= sy;
-
     box.min.z += sz;
     box.max.z -= sz;
 
-    box.expandByScalar(-EPSILON);
-
+    box.expandByScalar(-COLLISION.epsilon);
     return box;
 };
 
-const hasOverlapWithOthers = (id: string, box: THREE.Box3, boxes: Map<string, THREE.Box3> = colliderBoxes, multiple = false) => {
-    const otherToReturn = [];
+const hasOverlapWithOthers = (
+    id: string,
+    box: THREE.Box3,
+    boxes: Map<string, THREE.Box3> = colliderBoxes,
+    multiple = false,
+) => {
+    const otherToReturn: string[] = [];
     for (const [otherId, otherBox] of boxes) {
-        // const otherItem = availableItems.find(item => item.id === otherId);
-        // if (models.length > 0 && !models.includes(otherItem?.model || "")) continue;
         if (otherId === id) continue;
         if (otherBox.intersectsBox(box)) {
             if (multiple) {
@@ -481,4 +462,4 @@ const hasOverlapWithOthers = (id: string, box: THREE.Box3, boxes: Map<string, TH
 };
 
 
-export { colliderBoxes, helpersBoxes, dropZoneBoxes, zoneOccupants, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };
+export { colliderBoxes, helpersBoxes, dropZoneBoxes, zoneOccupants, isZoneOccupied, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };

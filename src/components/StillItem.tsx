@@ -2,22 +2,20 @@
 
 import * as THREE from "three";
 
-import { Billboard, Edges, Html, Line, Text, useTexture } from "@react-three/drei";
-import Lineicons, { Link2AngularRightBulkRounded } from "@lineiconshq/react-lineicons";
-import { Link2AngularRightBulk, PlusSolid } from "@lineiconshq/free-icons";
+import { Billboard, Line, Text, useTexture } from "@react-three/drei";
 import React, { Suspense, useEffect, useRef } from "react";
-import { ThreeElements, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { ThreeElements, useFrame, useLoader } from "@react-three/fiber";
 import { colliderBoxes, computeBoundingBox, hasOverlapWithOthers, helpersBoxes, useItems } from "../context/ItemsContext";
 
+import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
+import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
+import { isViewOnly } from "../config/lighting";
 import { DimensionLine } from "./DimensionLine";
-import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import DropZoneHelper from "./DropZoneHelper";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
 import { Item } from "../types/Item";
-import ItemProp from "./ItemProp";
-import ItemPropGroup from "./ItemPropGroup";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
 
@@ -80,10 +78,10 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   let color = colorProp;
 
   if (isOverlapping.current || errors.length > 0) {
-    color = "#ff0000"; // Red color for overlapping items
+    color = COLORS.error;
   }
 
-  const gltf = isHelper ? null : useLoader(GLTFLoader, `/assets/models/libreria/${model}.glb`);
+  const gltf = isHelper ? null : useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
 
@@ -106,12 +104,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   const { color: customizationColor, lightingPreset } = useCustomization();
 
-  const woodTexture = useTexture({
-    map: "/assets/textures/Wood_032_basecolor.png",
-    normalMap: "/assets/textures/Wood_032_normal.png",
-    roughnessMap: "/assets/textures/Wood_032_roughness.png",
-    aoMap: "/assets/textures/Wood_032_ambientOcclusion.png",
-  });
+  const woodTexture = useTexture(WOOD_TEXTURES);
 
   // Set texture wrapping once (not on every render)
   React.useEffect(() => {
@@ -134,14 +127,15 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         mesh.castShadow = true;
         mesh.receiveShadow = true;
 
+        const isWood = customizationColor === "wood";
         const mat = new THREE.MeshStandardMaterial({
-          map: customizationColor === "wood" ? woodTexture.map : undefined,
+          map: isWood ? woodTexture.map : undefined,
           normalMap: woodTexture.normalMap,
-          normalScale: new THREE.Vector2(4, 4),
+          normalScale: new THREE.Vector2(MATERIALS.wood.normalScale, MATERIALS.wood.normalScale),
           roughnessMap: woodTexture.roughnessMap,
           aoMap: woodTexture.aoMap,
-          roughness: customizationColor === "wood" ? 3 : 2,
-          metalness: customizationColor === "wood" ? 0 : 0.1,
+          roughness: isWood ? MATERIALS.wood.roughness : MATERIALS.white.roughness,
+          metalness: isWood ? MATERIALS.wood.metalness : MATERIALS.white.metalness,
           color: color,
           emissive: emissiveColor,
           emissiveIntensity: emissiveIntensity,
@@ -161,9 +155,13 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     const worldPos = new THREE.Vector3();
     ref.current.getWorldPosition(worldPos);
 
-    const offset = new THREE.Vector3(behavior.rules.offset ? behavior.rules.offset[0] : 0, behavior.rules.offset ? behavior.rules.offset[1] : 0, behavior.rules.offset ? behavior.rules.offset[2] : 0);
+    const offset = new THREE.Vector3(
+      behavior.rules.offset?.[0] ?? 0,
+      behavior.rules.offset?.[1] ?? 0,
+      behavior.rules.offset?.[2] ?? 0
+    );
 
-    const halfSize = 0.0125;
+    const halfSize = COLLISION.behaviorHalfSize;
     const start = new THREE.Vector3(worldPos.x + behavior.rules.position[0] - halfSize, worldPos.y + behavior.rules.position[1] - halfSize, worldPos.z + behavior.rules.position[2] - halfSize).add(offset);
     const end = new THREE.Vector3(worldPos.x + behavior.rules.position[0] + halfSize, worldPos.y + behavior.rules.position[1] + halfSize, worldPos.z + behavior.rules.position[2] + halfSize).add(offset);
 
@@ -172,25 +170,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
       end
     );
     testBox.expandByVector(new THREE.Vector3(scale[0], scale[1], scale[2]));
-    // const testBox = new THREE.Box3(
-    //   new THREE.Vector3(bbox.min.x + behavior.rules.position[0] - 0.0125, bbox.max.y + behavior.rules.position[1] - 0.0125, bbox.max.z + behavior.rules.position[2] - 0.0125),
-    //   new THREE.Vector3(bbox.min.x + behavior.rules.position[0] + 0.0125, bbox.max.y + behavior.rules.position[1] + 0.0125, bbox.max.z + behavior.rules.position[2] + 0.0125)
-    // );
-
-
-
-
-    // DEBUG: stampa testBox e tutte le helpersBoxes per confronto coordinate
-    // console.log("processBehavior DEBUG", {
-    //   itemId: item.id,
-    //   testBox: { min: { x: testBox.min.x, y: testBox.min.y, z: testBox.min.z }, max: { x: testBox.max.x, y: testBox.max.y, z: testBox.max.z } },
-    //   helpersBoxesEntries: Array.from(boxesToCollide.entries()).map(([id, b]) => ({
-    //     id,
-    //     min: { x: b.min.x, y: b.min.y, z: b.min.z },
-    //     max: { x: b.max.x, y: b.max.y, z: b.max.z },
-    //     intersects: b.intersectsBox(testBox),
-    //   })),
-    // });
 
     const overlap = hasOverlapWithOthers(item.id, testBox, boxesToCollide);
     if (!overlap) {
@@ -201,12 +180,8 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     const objCollided = findItemById(overlap, items);
     if (objCollided && behavior.rules.targets?.includes(objCollided.model)) {
       return returnObject ? objCollided : overlap;
-    } else {
-      return null;
     }
-    // console.log("Test addItem behavior", item.id, overlap);
-
-    // }
+    return null;
   }
 
   useEffect(() => {
@@ -273,22 +248,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         }
       }
 
-
-      // if (movingItemId !== item.id) {
-      //   if (behavior.type === "snapToHelper") {
-      //     const result = processBehavior(behavior, helpersBoxes, true);
-      //     if (result && result.id) {
-      //       const box = helpersBoxes.get(result!.id);
-      //       console.log("Snap to helper result for item", item.id, "behavior", behavior, "result", box);
-      //       if (item.position[0] !== box?.min.x || item.position[1] !== box?.min.y || item.position[2] !== box?.min.z) {
-      //         editItem(item.id, {
-      //           position: [box?.min.x, box?.min.y, box?.min.z]
-      //         });
-      //       }
-      //     }
-
-      //   }
-      // }
 
       if (behavior.type === "hideGroupItem") {
         const result = processBehavior(behavior, colliderBoxes);
@@ -439,7 +398,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   // snapToHelper: skip only when THIS item is being dragged
   useFrame(() => {
-    if (!item.behaviors || movingItemId === item.id || ["daylight", "nightlight"].includes(lightingPreset)) return;
+    if (!item.behaviors || movingItemId === item.id || isViewOnly(lightingPreset)) return;
     for (const behavior of item.behaviors) {
       if (behavior.type !== "snapToHelper") continue;
       const result = processBehavior(behavior, helpersBoxes, true, behavior.rules.scale ?? [0, 0, 0]);
@@ -484,7 +443,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             {item.model === "mount-point" ? (
               <mesh>
                 <boxGeometry args={[0.025, 0.025, 0.025]} />
-                <meshBasicMaterial color="blue" />
+                <meshBasicMaterial color={COLORS.mountPoint} />
 
               </mesh>) : (item.items?.length > 0 ? null : (
 
@@ -509,16 +468,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
           </group>
 
         </mesh>
-        {/* {new Array(Math.floor(Math.random() * 10 + 1)).fill(0).map((_, i) => (
-          <ItemProp id={item.id + "-prop-" + i} item={item} color={color} origin={origin} boundingBox={{
-            min: [0.05, 0.01, 0.05],
-            max: [0.6, 0.01, 0.27]
-          }} />
-        ))} */}
-        {/* <ItemProp id={item.id} item={item} color={color} origin={origin} boundingBox={{
-          min: [0.05, 0.01, 0.05],
-          max: [0.6, 0.01, 0.27]
-        }} /> */}
         {item.type != "object" && (item.items ?? []).map((child, index) => (
           <StillItem
             key={index}
@@ -559,20 +508,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             offset={dl.offset}
             label={dl.label}
             color="blue"
-            labelSize={0.025}
+            labelSize={UI.dimensionLabelSize}
           />
         ))}
-
-        {/* {item.showQuotes && item.selected && (
-          <Suspense fallback={null}>
-            <DimensionsHelper
-              items={[]}
-              targetRef={ref}
-              color="blue"
-              gap={0.1}
-            />
-          </Suspense>
-        )} */}
 
         {item.behaviors?.filter(behavior => !["initialPosition", "showDistances"].includes(behavior.type)).map((behavior, index) => {
           if (!behavior.rules.position) return null;
@@ -586,36 +524,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
           return (
             <>
-              {/* 
-              <mesh>
-                <Line dashed={true} points={[[behavior.rules.offset?.[0] ?? 0, behavior.rules.offset?.[1] ?? 0, behavior.rules.offset?.[2] ?? 0], [(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position[1], (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position[2]]]} color={"#555555"} lineWidth={2} />
-                <mesh position={[(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position[1], (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position[2]]} key={index}>
-                  <boxGeometry args={[0.025, 0.025, 0.025]} />
-                  <meshBasicMaterial color={result ? "green" : "red"} wireframe />
-                </mesh>
-              </mesh> */}
-
               {result && child ? (
                 <>
-                  <mesh
-
-                  // onPointerMove={(e) => {
-                  //   e.stopPropagation();
-                  //   document.body.style.cursor = "pointer";
-                  // }}
-                  // onPointerOut={(e) => {
-                  //   e.stopPropagation();
-                  //   document.body.style.cursor = "default";
-                  // }}
-                  // onPointerDown={(e) => {
-                  //   e.stopPropagation();
-
-                  // }}
-                  // onClick={(e) => {
-                  //   e.stopPropagation();
-                  //   // alert("Click handler")
-                  // }}
-                  >
+                  <mesh>
                     {lightingPreset == "none" && (() => {
                       const box = new THREE.Box3(
                         new THREE.Vector3(-0.025, -0.025, -0.025),
@@ -690,8 +601,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                 <>
                   {(item.selected || movingItemId) && (
                     <mesh layers={[10]}>
-                      {/* <DimensionLine label={"60"} start={[behavior.rules.offset?.[0] ?? 0, (behavior.rules.offset?.[1] ?? 0) + 0.01 * (index + 1), behavior.rules.offset?.[2] ?? 0]} end={[(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position?.[1] + 0.01 * (index + 1), (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position[2]]} /> */}
-
                       <Billboard position={[(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position?.[0] - 0.03, (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position?.[1] + 0.03, (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position?.[2]]} >
                         <Text
                           // position={midPoint.toArray()}
@@ -711,21 +620,11 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                       <Line layers={[10]} dashed={true} points={[[behavior.rules.offset?.[0] ?? 0, behavior.rules.offset?.[1] ?? 0, behavior.rules.offset?.[2] ?? 0], [(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position?.[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position?.[1], (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position?.[2]]]} color={"black"} lineWidth={2} opacity={0.2} />
                       <mesh layers={[10]} position={[(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position?.[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position?.[1], (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position?.[2]]} key={index}>
                         <sphereGeometry args={[0.01, 32, 32]} />
-                        <meshBasicMaterial color={"yellow"} transparent={true} opacity={1} />
-                        {/* <Html distanceFactor={1} position={[0, 0, 0]} className="-translate-x-1/2 -translate-y-1/2">
-                          <div className="border-red-900 border p-1 select-none pointer-events-none aspect-square rounded-full bg-white flex items-center justify-center">
-                            <Lineicons size={22} icon={Link2AngularRightBulk} className="text-black" />
-                          </div>
-                        </Html> */}
-
+                        <meshBasicMaterial color={COLORS.behaviorDebug} transparent={true} opacity={1} />
                       </mesh>
                     </mesh>
                   )}
 
-                  {/* <mesh position={[(behavior.rules.offset?.[0] ?? 0) + behavior.rules.position[0], (behavior.rules.offset?.[1] ?? 0) + behavior.rules.position[1], (behavior.rules.offset?.[2] ?? 0) + behavior.rules.position[2]]} key={index}>
-                  <sphereGeometry args={[0.02, 32, 32]} />
-                  <meshBasicMaterial color={"red"} transparent={true} opacity={0.2} />
-                </mesh> */}
                 </>)}
 
             </>

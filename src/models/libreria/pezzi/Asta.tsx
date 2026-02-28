@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Base, Geometry, Subtraction } from "@react-three/csg";
 import { ThreeEvent, extend, useLoader } from "@react-three/fiber";
 
+import { MODEL_BASE_PATH } from "../../../config/assets";
 import { GLTFLoader } from "three/examples/jsm/Addons.js";
 import React from "react";
 import { useCustomization } from "../../context/CustomizationContext";
@@ -15,7 +16,7 @@ interface LibreriaProps {
 }
 
 const Asta = ({ onHover, ...props }: LibreriaProps) => {
-    const gltf = useLoader(GLTFLoader, "/assets/models/libreria/asta.glb");
+    const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/asta.glb`);
 
     React.useEffect(() => {
         gltf.scene.traverse((child) => {

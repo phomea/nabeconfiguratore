@@ -6,6 +6,7 @@ import { Billboard, Html, useTexture } from "@react-three/drei";
 import { Item, colliderBoxes, computeBoundingBox, hasOverlapWithOthers, useItems } from "../context/ItemsContext";
 import React, { Suspense, useEffect, useRef } from "react";
 
+import { MODEL_BASE_PATH } from "../config/assets";
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import StillItem from "./StillItem";
@@ -42,7 +43,7 @@ const MovingObject = ({
   parentMoving = false,
   item,
 }: MovingObjectProps) => {
-  const gltf = useLoader(GLTFLoader, `/assets/models/libreria/${model}.glb`);
+  const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const [hover, setHover] = React.useState(false);
 
   const ref = useRef<THREE.Mesh>(null!);

@@ -1,17 +1,16 @@
-// useCustomDraggable.ts
 import * as THREE from "three";
 
-import { colliderBoxes, computeBoundingBox, dropZoneBoxes, hasOverlapWithOthers, helpersBoxes, zoneOccupants, useItems } from "../context/ItemsContext";
+import { colliderBoxes, dropZoneBoxes, hasOverlapWithOthers, isZoneOccupied, zoneOccupants, useItems } from "../context/ItemsContext";
 import { useEffect, useRef } from "react";
 
+import { DROP_ZONE } from "../config/config";
+import { isViewOnly } from "../config/lighting";
 import { Item } from "../types/Item";
 import { useCustomization } from "../context/CustomizationContext";
-import { useState } from "react";
 import { useThree } from "@react-three/fiber";
 
 const snapToGrid = (value: number, snap: number) =>
     Math.round(value / snap) * snap;
-
 
 type UseCustomDraggableProps = {
     movingObject: React.RefObject<THREE.Mesh>;
@@ -21,8 +20,8 @@ type UseCustomDraggableProps = {
 };
 
 export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, item }: UseCustomDraggableProps) => {
-    const { camera, gl, scene, controls } = useThree();
-    const { editItem, setLastEdit, setMovingItemId, getItemType, selectedItems, items, setHoveredDropZoneKey } = useItems();
+    const { camera, gl, controls } = useThree();
+    const { editItem, setLastEdit, setMovingItemId, getItemType, items, setHoveredDropZoneKey } = useItems();
     const { lightingPreset } = useCustomization();
     const isDragging = useRef(false);
     const overlapWith = useRef(null);
@@ -31,12 +30,10 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const startMouse = useRef(new THREE.Vector3());
     const startPos = useRef(new THREE.Vector3());
     const originalPosition = useRef<[number, number, number]>([0, 0, 0]);
-    const plane = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)); // piano XY
+    const plane = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
     const raycaster = useRef(new THREE.Raycaster());
 
-
-
-    // converte coordinate schermo in punto sul piano
+    /** Convert screen coordinates to a point on the drag plane */
     const getPointOnPlane = (clientX: number, clientY: number): THREE.Vector3 | null => {
         const rect = gl.domElement.getBoundingClientRect();
         const ndc = new THREE.Vector2(
@@ -49,51 +46,21 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         return raycaster.current.ray.intersectPlane(plane.current, target);
     };
 
-    // Find which drop zone (if any) overlaps with the item's current collider box
+    /** Find which drop zone (if any) overlaps with the item's current collider box */
     const findOverlappingDropZone = (): string | null => {
         if (!item.zoneType) return null;
         const itemBox = colliderBoxes.get(item.id);
         if (!itemBox) return null;
 
+        const excludeIds = [item.id];
+
         for (const [zoneKey, entry] of dropZoneBoxes) {
             if (entry.parentId === item.id) continue;
             if (!entry.zone.acceptTypes.includes(item.zoneType)) continue;
 
-            // Check if zone is occupied by a compatible item (matching zoneType)
-            // Expand zone box slightly to handle thin zones (e.g. z-scale 0.001)
-            const expandedOccBox = entry.box.clone().expandByScalar(0.02);
-            let occupied = false;
-            for (const [colliderId, colliderBox] of colliderBoxes) {
-                if (colliderId === item.id) continue;
-                if (colliderId === entry.parentId) continue;
-                if (colliderBox.intersectsBox(expandedOccBox)) {
-                    const occupyingItem = items.find(i => i.id === colliderId);
-                    if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                        occupied = true;
-                        break;
-                    }
-                }
-            }
-            // Also check via zoneOccupants: use occupant's collider box against expanded zone
-            if (!occupied) {
-                for (const [, occupantId] of zoneOccupants) {
-                    if (occupantId === item.id) continue;
-                    if (occupantId === entry.parentId) continue;
-                    const occupantBox = colliderBoxes.get(occupantId);
-                    if (!occupantBox) continue;
-                    if (occupantBox.intersectsBox(expandedOccBox)) {
-                        const occupyingItem = items.find(i => i.id === occupantId);
-                        if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                            occupied = true;
-                            break;
-                        }
-                    }
-                }
-            }
+            if (isZoneOccupied(entry, excludeIds, items)) continue;
 
-            if (occupied) continue;
-
-            const expandedZone = entry.box.clone().expandByScalar(0.05);
+            const expandedZone = entry.box.clone().expandByScalar(DROP_ZONE.hoverExpand);
             if (itemBox.intersectsBox(expandedZone)) {
                 return zoneKey;
             }
@@ -103,7 +70,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
     useEffect(() => {
         const dom = gl.domElement;
-        if (!object.current || ["daylight", "nightlight"].includes(lightingPreset)) return;
+        if (!object.current || isViewOnly(lightingPreset)) return;
 
         const handlePointerMove = (e: PointerEvent) => {
             if (!isDragging.current || !object.current) return;
@@ -120,7 +87,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             let newY = startPos.current.y + delta.y;
             let newZ = startPos.current.z + delta.z;
 
-            // clamp
+            // Clamp to bounds
             if (newY < minY!) newY = minY!;
             if (newY > maxY!) newY = maxY!;
             if (newZ < minZ!) newZ = minZ!;
@@ -129,32 +96,30 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             const deltaSnapped = new THREE.Vector3(newX, newY, newZ).sub(object.current.position);
 
             const testBox = colliderBoxes.get(item.id)!.clone();
-
             testBox.translate(deltaSnapped);
+
             const avoidCollisions = item.behaviors?.filter(b => b.type === "avoidCollision");
             let collided = false;
 
-            if (avoidCollisions && avoidCollisions!.length > 0) {
-
-                avoidCollisions?.forEach(behavior => {
-                    testBox.expandByVector(behavior.rules.offset ? new THREE.Vector3(...behavior.rules.offset) : new THREE.Vector3(0, 0, 0));
+            if (avoidCollisions && avoidCollisions.length > 0) {
+                avoidCollisions.forEach(behavior => {
+                    testBox.expandByVector(
+                        behavior.rules.offset
+                            ? new THREE.Vector3(...behavior.rules.offset)
+                            : new THREE.Vector3(0, 0, 0)
+                    );
                     const overlapId = hasOverlapWithOthers(item.id, testBox);
                     const overlapType = getItemType(overlapId);
-                    const overlap = avoidCollisions?.find(behavior => behavior.rules.targets.includes(overlapType!));
-                    if (overlap) {
+                    if (avoidCollisions.find(b => b.rules.targets.includes(overlapType!))) {
                         collided = true;
                     }
                 });
-
-
             }
-            if (collided) {
-                // Don't move
 
-            } else {
-                const testBox = colliderBoxes.get(item.id)!.clone();
-                testBox.translate(deltaSnapped);
-                colliderBoxes.set(item.id, testBox);
+            if (!collided) {
+                const updatedBox = colliderBoxes.get(item.id)!.clone();
+                updatedBox.translate(deltaSnapped);
+                colliderBoxes.set(item.id, updatedBox);
                 setLastEdit((prev) => prev + 1);
                 editItem(item.id, { position: [newX, newY, newZ] });
             }
@@ -162,10 +127,9 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             // Check drop zone overlap for highlighting
             const hoveredZone = findOverlappingDropZone();
             setHoveredDropZoneKey?.(hoveredZone);
-
         };
 
-        const handlePointerUp = (e: PointerEvent) => {
+        const handlePointerUp = () => {
             if (!isDragging.current || !object.current) return;
             isDragging.current = false;
             document.body.style.cursor = "default";
@@ -173,12 +137,9 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             setMovingItemId?.(null);
             setHoveredDropZoneKey?.(null);
 
-            // Riabilita OrbitControls
             if (controls) (controls as any).enabled = true;
 
-            // Aggiorna la posizione solo se c'è stato un vero drag, non un semplice click
             if (hasMoved.current) {
-                // Check if we're over a compatible drop zone
                 const hoveredZoneKey = findOverlappingDropZone();
 
                 // Clear old zone occupancy for this item
@@ -201,16 +162,12 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                         setLastEdit((prev) => prev + 1);
                     }
                 } else if (item.movementMode === "zone-locked") {
-                    // Not over a valid zone and zone-locked: return to original position
-                    object.current.position.set(
-                        originalPosition.current[0],
-                        originalPosition.current[1],
-                        originalPosition.current[2]
-                    );
+                    // Not over a valid zone: return to original position
+                    object.current.position.set(...originalPosition.current);
                     editItem(item.id, { position: [...originalPosition.current] });
                     setLastEdit((prev) => prev + 1);
                 } else {
-                    // Free movement: snap to grid and stay
+                    // Free movement: snap to grid
                     const { snaps } = item;
                     const newX = snapToGrid(object.current.position.x, snaps![0]);
                     const newY = snapToGrid(object.current.position.y, snaps![1]);
@@ -229,20 +186,14 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         return () => {
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
-
         };
-
-
-
     }, [item.id, colliderBoxes, items]);
 
     const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
-        if (!object.current || ["daylight", "nightlight"].includes(lightingPreset)) return;
+        if (!object.current || isViewOnly(lightingPreset)) return;
 
-        // Prevent event from reaching objects behind this one
         e.stopPropagation();
 
-        // Save original position for zone-locked return
         originalPosition.current = [
             item.position[0],
             item.position[1],
@@ -251,7 +202,6 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
         setMovingItemId?.(item.id);
 
-        // Piano perpendicolare alla camera che passa per l'oggetto (come DragControls)
         const planeNormal = camera.getWorldDirection(new THREE.Vector3());
         plane.current.setFromNormalAndCoplanarPoint(planeNormal, object.current.position);
 
@@ -265,8 +215,6 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         hasMoved.current = false;
         document.body.style.cursor = "grabbing";
 
-
-        // Disabilita OrbitControls durante il drag
         if (controls) (controls as any).enabled = false;
     };
 
