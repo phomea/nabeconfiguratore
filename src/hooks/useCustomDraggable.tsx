@@ -74,7 +74,8 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             }
             if (occupied) continue;
 
-            if (itemBox.intersectsBox(entry.box)) {
+            const expandedZone = entry.box.clone().expandByScalar(0.05);
+            if (itemBox.intersectsBox(expandedZone)) {
                 return zoneKey;
             }
         }

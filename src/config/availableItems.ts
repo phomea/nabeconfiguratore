@@ -32,24 +32,24 @@ export const availableItems: Item[] = [
       },
     ],
     helpers: [
-      {
-        id: "appoggio-mensola",
-        model: "appoggio-mensola",
-        position: [0.325, 0.625, 0.15],
-        scale: [0.6, 0.0, 0.3],
-      },
-      {
-        id: "appoggio-mensola",
-        model: "appoggio-mensola",
-        position: [0.325, 0.55, 0.15],
-        scale: [0.6, 0.0, 0.3],
-      },
-      {
-        id: "appoggio-mensola",
-        model: "appoggio-mensola",
-        position: [0.325, 0.475, 0.15],
-        scale: [0.6, 0.0, 0.3],
-      },
+      // {
+      //   id: "appoggio-mensola",
+      //   model: "appoggio-mensola",
+      //   position: [0.325, 0.625, 0.15],
+      //   scale: [0.6, 0.0, 0.3],
+      // },
+      // {
+      //   id: "appoggio-mensola",
+      //   model: "appoggio-mensola",
+      //   position: [0.325, 0.55, 0.15],
+      //   scale: [0.6, 0.0, 0.3],
+      // },
+      // {
+      //   id: "appoggio-mensola",
+      //   model: "appoggio-mensola",
+      //   position: [0.325, 0.475, 0.15],
+      //   scale: [0.6, 0.0, 0.3],
+      // },
       {
         id: "appoggio-mensola",
         model: "appoggio-mensola",
@@ -106,6 +106,49 @@ export const availableItems: Item[] = [
         offset: [0.625, 0.75, 0.01],
         scale: [0, 0.85, 0.001],
         acceptTypes: ["expansion"],
+      },
+
+      {
+        direction: "appoggio-mensola-1",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.625, 0.025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-2",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.55, 0.0025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-3",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.475, 0.025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-4",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.4, 0.025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-5",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.325, 0.025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-6",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.25, 0.025],
+        scale: [0.6, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-7",
+        acceptTypes: ["mensola"],
+        offset: [0.025, 0.175, 0.025],
+        scale: [0.6, 0.001, 0.3],
       },
     ],
     items: [
@@ -264,27 +307,28 @@ export const availableItems: Item[] = [
     maxY: 100,
     minZ: 0,
     maxZ: 0,
+    zoneType: "mensola",
     snaps: [0.001, 0.001, 0.001],
-
+    movementMode: "zone-locked",
     behaviors: [
-      {
-        type: "checkHelper",
-        rules: {
-          targets: ["appoggio-mensola"],
-          position: [-0, 0, 0],
-          offset: [0.3, 0, 0],
-          scale: [0.02, 0.02, 0.02],
-        },
-      },
-      {
-        type: "snapToHelper",
-        rules: {
-          targets: ["appoggio-mensola"],
-          position: [0, 0, 0],
-          offset: [0.3, 0, 0],
-          scale: [0.02, 0.02, 0.02],
-        },
-      },
+      // {
+      //   type: "checkHelper",
+      //   rules: {
+      //     targets: ["appoggio-mensola"],
+      //     position: [-0, 0, 0],
+      //     offset: [0.3, 0, 0],
+      //     scale: [0.02, 0.02, 0.02],
+      //   },
+      // },
+      // {
+      //   type: "snapToHelper",
+      //   rules: {
+      //     targets: ["appoggio-mensola"],
+      //     position: [0, 0, 0],
+      //     offset: [0.3, 0, 0],
+      //     scale: [0.02, 0.02, 0.02],
+      //   },
+      // },
       {
         type: "avoidCollision",
         rules: {

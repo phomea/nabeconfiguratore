@@ -72,6 +72,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // const currentState = prevState.pop();
         const lastState = prevState.pop();
         if (lastState) {
+            claimedZoneKeys.clear();
             setItems(lastState || []);
             setPrevState([...prevState]);
         }
@@ -136,6 +137,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     const removeItem = (id: string) => {
+        claimedZoneKeys.clear();
         colliderBoxes.delete(id);
         setPrevState(prev => [...prev, items]);
 
@@ -159,12 +161,14 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const addItem = (item: Omit<Item, "id">) => {
         let position = item.position || [0, 0, 0];
+        let placedZoneKey: string | null = null;
 
         // Auto-placement: if item has a zoneType, find the rightmost available zone
         if (item.zoneType) {
             const zones = findAvailableZones(item.zoneType, items);
             if (zones.length > 0) {
                 position = zones[0].worldPosition;
+                placedZoneKey = zones[0].zoneKey;
             } else {
                 // Check if there are ANY zones for this type in the scene (even occupied ones)
                 let zonesExist = false;
@@ -193,6 +197,13 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             dropZones: item.dropZones ? [...item.dropZones] : undefined,
 
         };
+
+        // Mark this zone as claimed so subsequent addItem calls skip it
+        // (before StillItem mounts and the real collider box is registered)
+        if (placedZoneKey) {
+            claimedZoneKeys.add(placedZoneKey);
+        }
+
         setPrevState(prev => [...prev, items]);
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
@@ -262,6 +273,7 @@ export const useItems = () => React.useContext(ItemsContext);
 
 const colliderBoxes = new Map<string, THREE.Box3>();
 const helpersBoxes = new Map<string, THREE.Box3>();
+const claimedZoneKeys = new Set<string>();
 
 type DropZoneEntry = {
     box: THREE.Box3;
@@ -276,6 +288,9 @@ const findAvailableZones = (zoneType: string, sceneItems: Item[] = [], excludeIt
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
+
+        // Skip zones claimed by a recent addItem (before StillItem mounts)
+        if (claimedZoneKeys.has(zoneKey)) continue;
 
         // Check if zone is already occupied by a compatible item
         let occupied = false;
