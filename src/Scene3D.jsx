@@ -181,6 +181,7 @@ export default function Scene3D() {
     }, [boxSize?.x, boxSize?.y, boxSize?.z, items, movingItemId]);
 
     useFrame(() => {
+        if (movingItemId) return;
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
         const center = bboxScene.current.getCenter(new THREE.Vector3());
         if (!center) return
@@ -190,19 +191,22 @@ export default function Scene3D() {
         const t = controls.target
         const c = controls.object.position
 
-
-
         // const newx = t.x - bboxScene.current.getCenter(new THREE.Vector3()).x
         // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
 
 
-        c.set(c.x, c.y, fixedCamera.current.z)
-
+        let newZ = Math.round(c.z);
+        if (Math.round(fixedCamera.current.z) > newZ) {
+            newZ = Math.round((c.z + 0.01) * 100) / 100
+        } else if (Math.round(fixedCamera.current.z) < newZ) {
+            newZ = Math.round((c.z - 0.01) * 100) / 100
+        }
+        c.set(c.x, c.y, newZ)
         // consenti il pan solo lungo X
         // t.set(c.x / 3 * 2, c.y / 2, t.z)
         t.set(c.x, c.y / 2, t.z)
 
-
+        console.log(newZ)
         // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
         // t.set(center.x, center.y, fixedTarget.z)
 
@@ -257,7 +261,7 @@ export default function Scene3D() {
                 </Box>
             ))} */}
 
-            {movingObject && <DimensionsHelper items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
+            {!movingItemId && <DimensionsHelper items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
 
 
 

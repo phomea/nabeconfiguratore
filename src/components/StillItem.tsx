@@ -3,19 +3,19 @@
 import * as THREE from "three";
 
 import { Billboard, Line, Text, useTexture } from "@react-three/drei";
+import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
+import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
 import React, { Suspense, useEffect, useRef } from "react";
 import { ThreeElements, useFrame, useLoader } from "@react-three/fiber";
 import { colliderBoxes, computeBoundingBox, hasOverlapWithOthers, helpersBoxes, useItems } from "../context/ItemsContext";
 
-import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
-import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
-import { isViewOnly } from "../config/lighting";
 import { DimensionLine } from "./DimensionLine";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import DropZoneHelper from "./DropZoneHelper";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
 import { Item } from "../types/Item";
+import { isViewOnly } from "../config/lighting";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
 
@@ -313,7 +313,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             for (let a = 0; a < 3; a++) {
               if (a === axisIndex) continue;
               if (entry.box.min.getComponent(a) >= rep.box.max.getComponent(a) ||
-                  entry.box.max.getComponent(a) <= rep.box.min.getComponent(a)) {
+                entry.box.max.getComponent(a) <= rep.box.min.getComponent(a)) {
                 overlaps = false;
                 break;
               }
@@ -424,7 +424,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   return (
     <>
-      <group>
+      <group visible={meshProps.visible}>
         <mesh
           name={item.name}
 
@@ -462,6 +462,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                 color={color}
                 origin={item.position}
                 createColliderBox={false}
+                visible={item.hideFromCart ? false : true}
               />
             ))}
 

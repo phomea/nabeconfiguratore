@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
-import { colliderBoxes, dropZoneBoxes, hasOverlapWithOthers, isZoneOccupied, zoneOccupants, useItems } from "../context/ItemsContext";
+import { colliderBoxes, dropZoneBoxes, hasOverlapWithOthers, isZoneOccupied, useItems, zoneOccupants } from "../context/ItemsContext";
 import { useEffect, useRef } from "react";
 
 import { DROP_ZONE } from "../config/config";
-import { isViewOnly } from "../config/lighting";
 import { Item } from "../types/Item";
+import { isViewOnly } from "../config/lighting";
 import { useCustomization } from "../context/CustomizationContext";
 import { useThree } from "@react-three/fiber";
 
@@ -150,12 +150,14 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                 if (hoveredZoneKey) {
                     // Snap to drop zone
                     const entry = dropZoneBoxes.get(hoveredZoneKey);
+
                     if (entry) {
                         const snapPos: [number, number, number] = [
-                            entry.box.min.x,
-                            entry.box.min.y,
-                            entry.box.min.z,
+                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[0]) ? entry.box.min.x : object.current.position.x,
+                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[1]) ? entry.box.min.y : object.current.position.y,
+                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[2]) ? entry.box.min.z : object.current.position.z,
                         ];
+                        console.log(!entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[1]))
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
                         zoneOccupants.set(hoveredZoneKey, item.id!);
                         editItem(item.id, { position: snapPos });

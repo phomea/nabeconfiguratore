@@ -24,6 +24,7 @@ export type DropZone = {
   direction: string;
   offset: [number, number, number];
   scale?: [number, number, number];
+  snapToZone?: [boolean, boolean, boolean];
   acceptTypes: string[];
   cascade?: boolean;
 };

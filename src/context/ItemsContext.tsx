@@ -1,17 +1,19 @@
 import * as THREE from "three";
 
+import { COLLISION, DROP_ZONE } from "../config/config";
 import { DropZone, Item } from "../types/Item";
-export type { Item } from "../types/Item";
+import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
 import { useEffect, useRef, useState } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 
-import { COLLISION, DROP_ZONE } from "../config/config";
-import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
 import { useLoader } from "@react-three/fiber";
+
+export type { Item } from "../types/Item";
+
 
 
 type ItemsContextType = {
@@ -137,7 +139,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                         const queue = [id];
                         while (queue.length > 0) {
                             const pid = queue.shift()!;
-                            for (const childId of findItemsInDropZones(pid)) {
+                            for (const childId of findItemsInDropZones(pid, [id, movingItemId || ""])) {
                                 if (!descendants.has(childId)) {
                                     descendants.add(childId);
                                     queue.push(childId);
@@ -327,13 +329,15 @@ const zoneOccupants = new Map<string, string>();
 // ─── Zone utility functions ─────────────────────────────────────
 
 /** Find all items placed in cascade-enabled drop zones of the given parent */
-const findItemsInDropZones = (parentId: string): string[] => {
+const findItemsInDropZones = (parentId: string, excludeIds?: string[]): string[] => {
+
     const childIds: string[] = [];
     for (const [zoneKey, itemId] of zoneOccupants) {
         const entry = dropZoneBoxes.get(zoneKey);
         if (!entry) continue;
         if (entry.parentId !== parentId) continue;
         if (!entry.zone.cascade) continue;
+        if (excludeIds && excludeIds.includes(itemId)) continue;
         if (!childIds.includes(itemId)) {
             childIds.push(itemId);
         }
