@@ -118,7 +118,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const editItem = (id: string, updatedFields: Partial<Item>, update = true) => {
-        setPrevState(prev => [...prev, items]);
+        // setPrevState(prev => [...prev, items]);
 
         setItems(prevItems => {
             let updatedItems = prevItems.map(item =>

@@ -28,6 +28,12 @@ export function DimensionLine({
         return m;
     }, [startV, endV, offsetV]);
 
+
+    const maxComponent = Math.max(
+        Math.abs(endV.x - startV.x),
+        Math.abs(endV.y - startV.y),
+        Math.abs(endV.z - startV.z)
+    );
     return (
         <group>
             {/* linea principale */}
@@ -38,7 +44,7 @@ export function DimensionLine({
                 <Billboard position={midPoint.toArray()} >
                     <Text
                         // position={midPoint.toArray()}
-                        fontSize={labelSize}
+                        fontSize={labelSize * maxComponent}
                         color={color}
                         anchorX="center"
                         anchorY="middle"

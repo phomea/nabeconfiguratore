@@ -89,12 +89,14 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   const entry = dropZoneBoxes.get(zoneKey);
   if (!entry) return null;
 
-  const size = entry.box.getSize(new THREE.Vector3());
+  const size = entry.box.getSize(new THREE.Vector3())
+  //.add(new THREE.Vector3(-0.1, -0.1, -0.01)); // Add small padding to prevent z-fighting
   const center = entry.box.getCenter(new THREE.Vector3());
 
   return (
     <group>
       <mesh
+
         position={[center.x - parentPosition[0], center.y - parentPosition[1], center.z - parentPosition[2]]}
         raycast={() => null}
         visible={movingItemId !== parentId}
@@ -105,11 +107,13 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
           opacity={isHovered ? COLORS.dropZoneOpacity.hovered : COLORS.dropZoneOpacity.available}
           transparent
           depthWrite={false}
+
         />
         <Edges
           color={isHovered ? COLORS.dropZone.hoveredEdge : COLORS.dropZone.availableEdge}
           linewidth={isHovered ? 2 : 1}
           threshold={10}
+          depthWrite={false}
         />
       </mesh>
     </group>

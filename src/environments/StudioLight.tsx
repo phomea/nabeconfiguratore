@@ -6,10 +6,11 @@ import Effects, { useWindowLightMask } from './Effects'
 import { Suspense, memo, useEffect, useRef } from 'react'
 
 import { IEnvironmentProps } from '../types/IEnvironment'
+import { useItems } from '../context/ItemsContext'
 
 const StudioLight = ({ bBox }: IEnvironmentProps) => {
     const sceneBox = bBox;
-
+    const { lastEdit } = useItems();
     const targetRef = useRef<THREE.Object3D>(null)
     return (
         <>
@@ -61,7 +62,18 @@ const StudioLight = ({ bBox }: IEnvironmentProps) => {
             </Suspense>
             {/* <Effects /> */}
 
+            <ContactShadows
 
+                key={lastEdit}
+                position={[0, 0.001, 0]}
+                opacity={0.3}
+                scale={4}
+                blur={40}
+                far={10}
+                resolution={512}
+                color="#000000"
+                frames={Infinity}
+            />
 
             {/* <Libri position={[0, 0, 0]} scale={1} /> */}
         </>

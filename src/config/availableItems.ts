@@ -5,7 +5,7 @@ export const availableItems: Item[] = [
 
   {
     id: "cubo-scaffale",
-    name: "Cubo Scaffale",
+    name: "Cubo Scaffale 60cm",
     description:
       "Modulo base con zone posizionali. Si aggancia lateralmente e in alto ad altri cubi.",
     model: "spalliera-base",
@@ -20,7 +20,7 @@ export const availableItems: Item[] = [
     snaps: [0.025, 0.025, 0.025],
     zoneType: "cubo",
     movementMode: "zone-locked",
-    showQuotes: true,
+
     behaviors: [
       {
         type: "hideGroupItem",
@@ -32,50 +32,6 @@ export const availableItems: Item[] = [
         },
       },
     ],
-    helpers: [
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.625, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.55, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.475, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.4, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.325, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.25, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-      // {
-      //   id: "appoggio-mensola",
-      //   model: "appoggio-mensola",
-      //   position: [0.325, 0.175, 0.15],
-      //   scale: [0.6, 0.0, 0.3],
-      // },
-    ],
     dropZones: [
       {
         direction: "cubo-right-cubo",
@@ -84,28 +40,40 @@ export const availableItems: Item[] = [
         acceptTypes: ["cubo"],
       },
       {
+        direction: "cubo-right-cubo80",
+        offset: [0.625, 0, 0.01],
+        scale: [0.825, 0, 0.001],
+        acceptTypes: ["cubo-80"],
+      },
+      {
         direction: "cubo-left-cubo",
         offset: [-0.625, 0, 0.01],
         scale: [0, 0, 0.001],
         acceptTypes: ["cubo"],
       },
+      {
+        direction: "cubo-left-cubo80",
+        offset: [-0.825, 0, 0.01],
+        scale: [0.825, 0, 0.001],
+        acceptTypes: ["cubo-80"],
+      },
 
       {
         direction: "cubo-top-expansion",
         offset: [0, 0.84, 0.01],
-        scale: [0, 0.85, 0.001],
+        scale: [0, 0.95, 0.001],
         acceptTypes: ["expansion"],
       },
       {
         direction: "cubo-top-left-expansion",
         offset: [-0.625, 0.84, 0.01],
-        scale: [0, 0.85, 0.001],
+        scale: [0, 0.95, 0.001],
         acceptTypes: ["expansion"],
       },
       {
         direction: "cubo-top-right-expansion",
         offset: [0.625, 0.84, 0.01],
-        scale: [0, 0.85, 0.001],
+        scale: [0, 0.95, 0.001],
         acceptTypes: ["expansion"],
       },
 
@@ -113,50 +81,50 @@ export const availableItems: Item[] = [
         direction: "appoggio-mensola-1",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.625, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.694, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-2",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.55, 0.0025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.61, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-3",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.475, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.527, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-4",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.4, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.442, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-5",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.325, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.359, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-6",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.25, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.276, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
       {
         direction: "appoggio-mensola-7",
         acceptTypes: ["mensola"],
         cascade: true,
-        offset: [0.025, 0.175, 0.025],
-        scale: [0.6, 0.001, 0.3],
+        offset: [0.025, 0.192, 0.03],
+        scale: [0.6, 0.001, 0.25],
       },
     ],
     items: [
@@ -188,6 +156,150 @@ export const availableItems: Item[] = [
   },
   {
     id: "cubo-scaffale",
+    name: "Cubo Scaffale 80cm",
+    description:
+      "Modulo base con zone posizionali. Si aggancia lateralmente e in alto ad altri cubi.",
+    model: "spalliera-base",
+    type: "object",
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    minY: 0,
+    maxY: 0,
+    minZ: 0,
+    maxZ: 0,
+    snaps: [0.025, 0.025, 0.025],
+    zoneType: "cubo-80",
+    movementMode: "zone-locked",
+
+    behaviors: [
+      {
+        type: "hideGroupItem",
+        rules: {
+          targets: ["spalliera-base"],
+          position: [0, 0, 0],
+          offset: [0.01, 0, 0],
+          index: 0,
+        },
+      },
+    ],
+    dropZones: [
+      {
+        direction: "cubo-right-cubo",
+        offset: [0.825, 0, 0.01],
+        scale: [0.625, 0, 0.001],
+        acceptTypes: ["cubo"],
+      },
+      {
+        direction: "cubo-left-cubo",
+        offset: [-0.625, 0, 0.01],
+        scale: [0.625, 0, 0.001],
+        acceptTypes: ["cubo"],
+      },
+      {
+        direction: "cubo-right-cubo-80",
+        offset: [0.825, 0, 0.01],
+        scale: [0, 0, 0.001],
+        acceptTypes: ["cubo-80"],
+      },
+      {
+        direction: "cubo-left-cubo-80",
+        offset: [-0.825, 0, 0.01],
+        scale: [0, 0, 0.001],
+        acceptTypes: ["cubo-80"],
+      },
+      {
+        direction: "cubo-top-left-expansion",
+        offset: [-0.625, 0.84, 0.01],
+        scale: [0.625, 0.95, 0.001],
+        acceptTypes: ["expansion"],
+      },
+      {
+        direction: "cubo-top-right-expansion",
+        offset: [0.825, 0.84, 0.01],
+        scale: [0.625, 0.95, 0.001],
+        acceptTypes: ["expansion"],
+      },
+
+      {
+        direction: "appoggio-mensola-1",
+        acceptTypes: ["mensola80", "scrivania"],
+        cascade: true,
+        offset: [0.025, 0.625, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-2",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.55, 0.0025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-3",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.475, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-4",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.4, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-5",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.325, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-6",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.25, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+      {
+        direction: "appoggio-mensola-7",
+        acceptTypes: ["mensola80"],
+        cascade: true,
+        offset: [0.025, 0.175, 0.025],
+        scale: [0.8, 0.001, 0.3],
+      },
+    ],
+    items: [
+      {
+        id: "spalliera-base",
+        name: "Spalliera base",
+        model: "spalliera-base",
+        position: [0, 0, 0],
+      },
+      {
+        id: "11",
+        name: "Spalliera base",
+        model: "spalliera-base",
+        position: [0.825, 0, 0],
+      },
+      {
+        id: "15",
+        name: "Connettore 80cm",
+        model: "connettore80",
+        position: [0.025, 0.312, 0],
+      },
+      {
+        id: "16",
+        name: "Connettore 80cm",
+        model: "connettore80",
+        position: [0.025, 0.648, 0],
+      },
+    ],
+  },
+  {
+    id: "cubo-scaffale",
     name: "Espansione Cubo Scaffale",
     description:
       "Modulo base con zone posizionali. Si aggancia lateralmente e in alto ad altri cubi.",
@@ -203,7 +315,7 @@ export const availableItems: Item[] = [
     snaps: [0.025, 0.025, 0.025],
     zoneType: "expansion",
     movementMode: "free",
-    showQuotes: true,
+
     behaviors: [
       {
         type: "hideGroupItem",
@@ -230,19 +342,19 @@ export const availableItems: Item[] = [
       },
       {
         direction: "expansion-top-expansion",
-        offset: [0, 0.9, 0.01],
+        offset: [0, 1.01, 0.01],
         scale: [0, 0, 0.001],
         acceptTypes: ["expansion"],
       },
       {
         direction: "expansion-top-left-expansion",
-        offset: [-0.625, 0.9, 0.01],
+        offset: [-0.625, 1.01, 0.01],
         scale: [0, 0, 0.001],
         acceptTypes: ["expansion"],
       },
       {
         direction: "expansion-top-right-expansion",
-        offset: [0.625, 0.9, 0.01],
+        offset: [0.625, 1.01, 0.01],
         scale: [0, 0, 0.001],
         acceptTypes: ["expansion"],
       },
@@ -271,19 +383,19 @@ export const availableItems: Item[] = [
       {
         direction: "expansion-bottom-cubo",
         offset: [0, -0.84, 0.01],
-        scale: [0, 0.7, 0.001],
+        scale: [0, 0.78, 0.001],
         acceptTypes: ["cubo"],
       },
       {
         direction: "expansion-bottom-left-cubo",
         offset: [-0.625, -0.84, 0.01],
-        scale: [0, 0.7, 0.001],
+        scale: [0, 0.78, 0.001],
         acceptTypes: ["cubo"],
       },
       {
         direction: "expansion-bottom-right-cubo",
         offset: [0.625, -0.84, 0.01],
-        scale: [0, 0.7, 0.001],
+        scale: [0, 0.78, 0.001],
         acceptTypes: ["cubo"],
       },
     ],
@@ -330,7 +442,7 @@ export const availableItems: Item[] = [
     maxY: 100,
     minZ: 0,
     maxZ: 0,
-    snaps: [0.025, 0.025, 0.025],
+    snaps: [0.025, 0.1, 0.025],
     zoneType: "expansion-mini",
     movementMode: "free",
     showQuotes: true,
@@ -389,7 +501,7 @@ export const availableItems: Item[] = [
 
   {
     id: "mensola60",
-    name: "Mensola 60cm",
+    name: "Mensola",
     model: "mensola60",
     position: [0.0, 0, 0.025],
     rotation: [0, 0, 0],
@@ -401,25 +513,83 @@ export const availableItems: Item[] = [
     zoneType: "mensola",
     snaps: [0.001, 0.001, 0.001],
     movementMode: "zone-locked",
+    variants: [
+      {
+        model: "mensola60",
+        name: "60cm",
+        zoneType: "mensola",
+      },
+      {
+        model: "mensola80",
+        name: "80cm",
+        zoneType: "mensola80",
+      },
+    ],
     behaviors: [
-      // {
-      //   type: "checkHelper",
-      //   rules: {
-      //     targets: ["appoggio-mensola"],
-      //     position: [-0, 0, 0],
-      //     offset: [0.3, 0, 0],
-      //     scale: [0.02, 0.02, 0.02],
-      //   },
-      // },
-      // {
-      //   type: "snapToHelper",
-      //   rules: {
-      //     targets: ["appoggio-mensola"],
-      //     position: [0, 0, 0],
-      //     offset: [0.3, 0, 0],
-      //     scale: [0.02, 0.02, 0.02],
-      //   },
-      // },
+      {
+        type: "avoidCollision",
+        rules: {
+          targets: ["mensola60"],
+          offset: [-0, 0, 0],
+        },
+      },
+      {
+        type: "showDistances",
+        rules: {
+          targets: ["mensola60"],
+          axis: "y",
+          offset: [0, 0, 0.15],
+        },
+      },
+    ],
+  },
+  {
+    id: "scrivania",
+    name: "Scrivania",
+    model: "scrivania",
+    position: [0.0, 0, 0.025],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    minY: 0.025,
+    maxY: 100,
+    minZ: 0,
+    maxZ: 0,
+    zoneType: "scrivania",
+    snaps: [0.001, 0.001, 0.001],
+    movementMode: "zone-locked",
+    behaviors: [
+      {
+        type: "avoidCollision",
+        rules: {
+          targets: ["mensola60"],
+          offset: [-0, 0, 0],
+        },
+      },
+      {
+        type: "showDistances",
+        rules: {
+          targets: ["mensola60"],
+          axis: "y",
+          offset: [0, 0, 0.15],
+        },
+      },
+    ],
+  },
+  {
+    id: "mensola60",
+    name: "Mensola mini",
+    model: "mensola-mini",
+    position: [0.0, 0, 0.025],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    minY: 0.025,
+    maxY: 100,
+    minZ: 0,
+    maxZ: 0,
+    zoneType: "mensola",
+    snaps: [0.001, 0.001, 0.001],
+    movementMode: "zone-locked",
+    behaviors: [
       {
         type: "avoidCollision",
         rules: {

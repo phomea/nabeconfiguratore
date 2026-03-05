@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { DimensionLine } from "./DimensionLine";
 
-export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items = [] }) {
+export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items = [], labelSize = 0.03 }) {
     const [bbox, setBbox] = useState(null);
 
 
@@ -54,7 +54,7 @@ export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items 
     const halfD = d / 2;
 
     // piccolo helper per formattare (es. cm)
-    const format = (value) => `${(value).toFixed(2)} m`;
+    const format = (value) => `${(value * 100).toFixed(0)} cm`;
 
     return (
         <group>
@@ -64,6 +64,7 @@ export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items 
                 end={[center.x + halfW, bbox.min.y, bbox.max.z + gap]}
                 color={color}
                 label={format(w)}
+                labelSize={labelSize}
             />
 
             {/* PROFONDITÀ (Z) – lato destro */}
@@ -72,6 +73,8 @@ export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items 
                 end={[bbox.max.x + gap, bbox.min.y, center.z + halfD]}
                 color={color}
                 label={format(d)}
+                labelSize={labelSize}
+
             />
 
             {/* ALTEZZA (Y) – lato sinistro */}
@@ -80,6 +83,7 @@ export function DimensionsHelper({ targetRef, color = "black", gap = 0.2, items 
                 end={[bbox.min.x - gap, bbox.max.y, center.z]}
                 color={color}
                 label={format(h)}
+                labelSize={labelSize}
             />
         </group>
     );

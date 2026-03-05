@@ -46,8 +46,8 @@ const NoEnvironment = () => {
                 intensity={.3}
             />
             <directionalLight
-                position={[10, 15, 10]}
-                intensity={2}
+                position={[10, 10, 10]}
+                intensity={3}
                 castShadow
                 shadow-mapSize={[2048, 2048]}
                 shadow-camera-near={0.5}
@@ -64,27 +64,40 @@ const NoEnvironment = () => {
                 position={[20, 15, -10]}
                 intensity={.2}
             />
-            <ambientLight intensity={.5} />
+            <ambientLight intensity={.2} />
             <Suspense fallback={null}>
-                <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={.2} />
+                <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={.1} />
             </Suspense>
-            {/* <Plane rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} args={[200, 200]} receiveShadow>
+            <Plane name='Parete' rotation={[-Math.PI / 2, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
+
+                <meshStandardMaterial
+                    color="#aaa"
+                    roughness={0.9}
+                    metalness={0}
+                    emissive={'#dedede'}
+                    emissiveIntensity={0}
+
+                />
+            </Plane>
+            <Plane name='Pavimento' rotation={[0, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
 
                 <meshStandardMaterial
                     color="#dedede"
                     roughness={0.9}
                     metalness={0}
                     emissive={'#dedede'}
-                    emissiveIntensity={.15}
+                    emissiveIntensity={.2}
 
                 />
-            </Plane> */}
+            </Plane>
 
             {/* <EffectComposer multisampling={0}>
                 <N8AO color="black" aoRadius={.5} intensity={.5} distanceFalloff={2} quality='performance' aoSamples={1} />
             </EffectComposer> */}
-            <Grid position={[0, 2.5, 0]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[Math.PI / 2, 0, 0]} args={[5, 5]} cellSize={0.025} sectionSize={.5} />
-            <Grid position={[0, 0, 2.5]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[0, 0, 0]} args={[5, 5]} cellSize={0.025} sectionSize={.5} />
+
+            <Grid position={[0, 2.5, 0.001]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[Math.PI / 2, 0, 0]} args={[50, 5]} cellSize={0.025} sectionSize={.5} />
+
+            {/* <Grid position={[0, 0, 2.5]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[0, 0, 0]} args={[5, 5]} cellSize={0.025} sectionSize={.5} /> */}
 
         </>
     )

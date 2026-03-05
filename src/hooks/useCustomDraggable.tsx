@@ -29,6 +29,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const hasMoved = useRef(false);
     const startMouse = useRef(new THREE.Vector3());
     const startPos = useRef(new THREE.Vector3());
+    const startColliderBox = useRef(new THREE.Box3());
     const originalPosition = useRef<[number, number, number]>([0, 0, 0]);
     const plane = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
     const raycaster = useRef(new THREE.Raycaster());
@@ -77,7 +78,6 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
             const currentPoint = getPointOnPlane(e.clientX, e.clientY);
             if (!currentPoint) return;
-
             hasMoved.current = true;
             const { snaps, minY, maxY, minZ, maxZ } = item;
 
@@ -93,9 +93,10 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (newZ < minZ!) newZ = minZ!;
             if (newZ > maxZ!) newZ = maxZ!;
 
-            const deltaSnapped = new THREE.Vector3(newX, newY, newZ).sub(object.current.position);
+            // const deltaSnapped = new THREE.Vector3(newX, newY, newZ).sub(object.current.position);
+            const deltaSnapped = new THREE.Vector3(newX, newY, newZ).sub(startPos.current);
 
-            const testBox = colliderBoxes.get(item.id)!.clone();
+            const testBox = startColliderBox.current.clone();
             testBox.translate(deltaSnapped);
 
             const avoidCollisions = item.behaviors?.filter(b => b.type === "avoidCollision");
@@ -117,11 +118,12 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             }
 
             if (!collided) {
-                const updatedBox = colliderBoxes.get(item.id)!.clone();
-                updatedBox.translate(deltaSnapped);
-                colliderBoxes.set(item.id, updatedBox);
-                setLastEdit((prev) => prev + 1);
-                editItem(item.id, { position: [newX, newY, newZ] });
+                // const updatedBox = colliderBoxes.get(item.id)!.clone();
+                // updatedBox.translate(deltaSnapped); // Update collider box position
+
+                colliderBoxes.set(item.id, startColliderBox.current.clone().translate(deltaSnapped));
+                // setLastEdit((prev) => prev + 1);
+                editItem(item.id, { position: [newX, newY, newZ] }, false);
             }
 
             // Check drop zone overlap for highlighting
@@ -161,13 +163,13 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
                         zoneOccupants.set(hoveredZoneKey, item.id!);
                         editItem(item.id, { position: snapPos });
-                        setLastEdit((prev) => prev + 1);
+                        // setLastEdit((prev) => prev + 1);
                     }
                 } else if (item.movementMode === "zone-locked") {
                     // Not over a valid zone: return to original position
                     object.current.position.set(...originalPosition.current);
                     editItem(item.id, { position: [...originalPosition.current] });
-                    setLastEdit((prev) => prev + 1);
+                    // setLastEdit((prev) => prev + 1);
                 } else {
                     // Free movement: snap to grid
                     const { snaps } = item;
@@ -176,7 +178,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     const newZ = snapToGrid(object.current.position.z, snaps![2] ?? 1);
                     object.current.position.set(newX, newY, newZ);
                     editItem(item.id, { position: [newX, newY, newZ] });
-                    setLastEdit((prev) => prev + 1);
+                    // setLastEdit((prev) => prev + 1);
                 }
             }
             hasMoved.current = false;
@@ -189,7 +191,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
         };
-    }, [item.id, colliderBoxes, items]);
+    }, [item.id]);
 
     const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
         if (!object.current || isViewOnly(lightingPreset)) return;
@@ -212,6 +214,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
         startMouse.current.copy(point);
         startPos.current.copy(object.current.position);
+        startColliderBox.current.copy(colliderBoxes.get(item.id)!);
 
         isDragging.current = true;
         hasMoved.current = false;

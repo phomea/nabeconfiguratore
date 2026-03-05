@@ -1,21 +1,21 @@
 import * as THREE from "three";
 
 import { Billboard, Html } from "@react-three/drei";
-import { useItems } from "../context/ItemsContext";
+import { COLORS, UI } from "../config/config";
 import React, { Suspense, useEffect, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
 
-import { COLORS, UI } from "../config/config";
-import { MODEL_BASE_PATH } from "../config/assets";
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { Item } from "../types/Item";
 import Lineicons from "@lineiconshq/react-lineicons";
+import { MODEL_BASE_PATH } from "../config/assets";
 import StillItem from "./StillItem";
 import { memo } from "react";
 import { useControls } from "../context/ControlsContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
+import { useItems } from "../context/ItemsContext";
 
 type MovingItemProps = ThreeElements['mesh'] & {
   item: Item;
@@ -25,6 +25,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
   const { model, position = [0, 0, 0] } = item;
   const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const [hover, setHover] = React.useState(false);
+
 
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
@@ -98,7 +99,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
             items={[]}
             targetRef={refPrimitive}
             color="blue"
-            gap={0.1}
+            gap={0}
           />
         </Suspense>
       )}

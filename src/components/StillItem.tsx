@@ -277,11 +277,19 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     setErrors(e);
     setProcessedBehaviors(results);
 
+
+  }, [lastEdit]);
+
+
+  // snapToHelper: skip only when THIS item is being dragged
+  useFrame(() => {
+
     // --- showDistances: compute distance lines between target items ---
     const showDistanceBehaviors = item.behaviors?.filter(b => b.type === "showDistances") ?? [];
     const newDistanceLines: typeof distanceLines = [];
 
     if ((movingItemId === item.id || item.selected) && showDistanceBehaviors.length > 0) {
+
       for (const behavior of showDistanceBehaviors) {
         const axis = behavior.rules.axis ?? "y";
         const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
@@ -393,11 +401,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     }
 
     setDistanceLines(newDistanceLines);
-  }, [lastEdit]);
 
 
-  // snapToHelper: skip only when THIS item is being dragged
-  useFrame(() => {
+
     if (!item.behaviors || movingItemId === item.id || isViewOnly(lightingPreset)) return;
     for (const behavior of item.behaviors) {
       if (behavior.type !== "snapToHelper") continue;
@@ -411,6 +417,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         }
       }
     }
+
+
+
   });
 
   const adjustedPosition = React.useMemo(() => {

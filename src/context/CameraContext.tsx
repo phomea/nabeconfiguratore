@@ -1,24 +1,25 @@
 
 
 type CameraContextType = {
-    cameraType: "perspective" | "orthographic";
+    cameraType: CameraTypes;
     toggleCamera: () => void;
     Camera: React.ComponentType;
 }
 
+import { CameraTypes, cameraConfig } from "../config/camera";
 import { OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
 
 import React from "react";
 
 export const CameraContext = React.createContext<CameraContextType>({
-    cameraType: "perspective",
+    cameraType: cameraConfig.defaultType,
     toggleCamera: () => { },
     Camera: () => null
 });
 
 
 export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [cameraType, setCameraType] = React.useState<"perspective" | "orthographic">("perspective");
+    const [cameraType, setCameraType] = React.useState<CameraTypes>(cameraConfig.defaultType);
 
     const toggleCamera = () => {
         setCameraType((prevType) => (prevType === "perspective" ? "orthographic" : "perspective"));
@@ -29,18 +30,18 @@ export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             return () => (
                 <PerspectiveCamera
                     makeDefault
-                    position={[0, 1, 2]}
-                    fov={50}
+                    position={cameraConfig.perspective.position}
+                    fov={cameraConfig.perspective.fov}
                 />
             );
         } else {
             return () => (
                 <OrthographicCamera
                     makeDefault
-                    near={0.001}
-                    far={100}
-                    zoom={200}          // puoi aumentare/diminuire per avere lo stesso “ingrandimento”
-                    position={[0, 0, 3]}  // frontale rispetto alla scena (0,0,0)
+                    near={cameraConfig.orthographic.near}
+                    far={cameraConfig.orthographic.far}
+                    zoom={cameraConfig.orthographic.zoom}          // puoi aumentare/diminuire per avere lo stesso “ingrandimento”
+                    position={cameraConfig.orthographic.position}  // frontale rispetto alla scena (0,0,0)
                 />
             );
         }

@@ -1,88 +1,25 @@
 import * as THREE from 'three'
 
-import { AccumulativeShadows, ArcballControls, Box, ContactShadows, Environment, FirstPersonControls, Grid, MapControls, OrbitControls, Plane, RandomizedLight, Sphere, Stage, Torus, useGLTF } from '@react-three/drei'
-import { EffectComposer, N8AO, Outline } from '@react-three/postprocessing'
+import { Box, OrbitControls, Sphere, Torus } from '@react-three/drei'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { bumpMap, max, roughness } from 'three/tsl'
-import { colliderBoxes, helpersBoxes, useItems } from './context/ItemsContext'
-import { useFrame, useLoader } from '@react-three/fiber'
+import { colliderBoxes, useItems } from './context/ItemsContext'
 
-import Asta from './models/libreria/pezzi/Asta'
-import { BlendFunction } from "postprocessing";
-import Daylight from './environments/Daylight'
+import { DimensionLine } from './components/DimensionLine'
 import { DimensionsHelper } from './components/DimensionHelper'
-import { DraggableBox } from './components/DraggableBox'
 import DynamicLight from './environments/DynamicLight'
-import Effects from './environments/Effects'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
-import ItemProp from './components/ItemProp'
-import ItemPropGroup from './components/ItemPropGroup'
-import Libreria from './models/libreria/Libreria'
-import Libri from './models/libreria/Libri'
-import Mensola from './models/libreria/pezzi/Mensola'
 import MovingItem from './components/MovingItem'
-import MovingObject from './components/MovingObject'
-import Nightlight from './environments/Nightlight'
 import NoEnvironment from './environments/NoEnvironment'
-import Piante from './models/libreria/Piante'
 import RoomStandard from './environments/RoomStandard'
-import StillItem from './components/StillItem'
 import StudioLight from './environments/StudioLight'
-import useCamera from './hooks/useCamera'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
-import { useTexture } from "@react-three/drei";
+import { useFrame } from '@react-three/fiber'
 import { useThree } from '@react-three/fiber'
 
-function RotatingBox() {
-    const meshRef = useRef()
-
-    useFrame((state, delta) => {
-        meshRef.current.rotation.x += delta
-        meshRef.current.rotation.y += delta * 0.5
-    })
-
-    return (
-        <Box ref={meshRef} args={[1, 1, 1]} position={[-2, 0, 0]}>
-            <meshStandardMaterial color="orange" />
-
-        </Box>
-    )
-}
-
-function BouncingSphere() {
-    const meshRef = useRef()
-
-    useFrame((state) => {
-        meshRef.current.position.y = Math.sin(state.clock.elapsedTime * 2) * 0.5
-    })
-
-    return (
-        <Sphere ref={meshRef} args={[0.5, 32, 32]} position={[0, 0, 0]}>
-            <meshStandardMaterial color="hotpink" />
-        </Sphere>
-    )
-}
-
-function SpinningTorus() {
-    const meshRef = useRef()
-
-    useFrame((state, delta) => {
-        meshRef.current.rotation.x += delta * 0.5
-        meshRef.current.rotation.z += delta * 0.8
-    })
-
-    return (
-        <Torus ref={meshRef} args={[0.6, 0.2, 16, 32]} position={[2, 0, 0]}>
-            <meshStandardMaterial color="cyan" />
-        </Torus>
-    )
-}
-
 export default function Scene3D() {
-    const { cameraType, toggleCamera, Camera } = useCameraContext();
+    const { cameraType, Camera } = useCameraContext();
 
-    const { scene, camera } = useThree()
+    const { scene, camera, raycaster } = useThree()
 
     useEffect(() => {
         scene.traverse((obj) => {
@@ -94,30 +31,10 @@ export default function Scene3D() {
 
         camera.layers.enable(10) // abilitiamo anche il layer 10, per vedere gli helper
     }, [scene, camera])
-
-
-
-
-
-
-
-
-
-
-
-    const { lightingPreset, movingObject } = useCustomization();
-
+    const { lightingPreset } = useCustomization();
     const { items, lastEdit, movingItemId } = useItems();
-
-
     const sceneObjectsGroupRef = useRef();
-
-
-
-
     const bboxScene = useRef(new THREE.Box3());
-
-
     const excludeLayerMask = new THREE.Layers()
     excludeLayerMask.set(10) // layer 10 è quello degli helper, che vogliamo escludere dai calcoli dei bounds
 
@@ -181,12 +98,19 @@ export default function Scene3D() {
     }, [boxSize?.x, boxSize?.y, boxSize?.z, items, movingItemId]);
 
     useFrame(() => {
+        return;
+
+
         if (movingItemId) return;
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
         const center = bboxScene.current.getCenter(new THREE.Vector3());
         if (!center) return
         const controls = controlsRef.current
         if (!controls) return
+
+
+        const targetZ = fixedCamera.current.z;
+        const epsilon = 0.0001;
 
         const t = controls.target
         const c = controls.object.position
@@ -195,23 +119,141 @@ export default function Scene3D() {
         // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
 
 
-        let newZ = Math.round(c.z);
-        if (Math.round(fixedCamera.current.z) > newZ) {
-            newZ = Math.round((c.z + 0.01) * 100) / 100
-        } else if (Math.round(fixedCamera.current.z) < newZ) {
-            newZ = Math.round((c.z - 0.01) * 100) / 100
-        }
-        c.set(c.x, c.y, newZ)
-        // consenti il pan solo lungo X
-        // t.set(c.x / 3 * 2, c.y / 2, t.z)
-        t.set(c.x, c.y / 2, t.z)
+        // let newZ = Math.round(c.z) * 100 / 100;
+        // if (Math.round(fixedCamera.current.z) * 100 / 100 > newZ) {
+        //     newZ = Math.round((c.z + 0.01) * 100) / 100
+        // } else if (Math.round(fixedCamera.current.z) * 100 / 100 < newZ) {
+        //     newZ = Math.round((c.z - 0.01) * 100) / 100
+        // }
+        // c.set(c.x, c.y, newZ)
+        // // c.set(c.x, c.y, c.z)
+        // // consenti il pan solo lungo X
+        // // t.set(c.x / 3 * 2, c.y / 2, t.z)
+        // t.set(c.x, c.y, t.z)
 
-        console.log(newZ)
+        // console.log(newZ, fixedCamera.current.z)
         // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
         // t.set(center.x, center.y, fixedTarget.z)
 
+        const dz = targetZ - c.z;
+        if (Math.abs(dz) < epsilon) {
+            c.z = targetZ;
+        } else {
+            // interpolazione dolce verso targetZ
+            const lerpFactor = 0.1; // 0.05–0.2 a seconda di quanto "veloce" lo vuoi
+            c.z = c.z + dz * lerpFactor;
+        }
+
+        t.set(c.x, c.y, t.z);
+
         controls.update()
     })
+
+
+
+    const [quoteLines, setQuoteLines] = useState([]);
+
+
+    useEffect(() => {
+        console.log(sceneObjectsGroupRef.current);
+
+        const intersectionsFound = [];
+        const boxesToTheGround = [];
+
+        if (!sceneObjectsGroupRef.current) return;
+        colliderBoxes.forEach((fromBox, fromKey) => {
+            console.log(sceneObjectsGroupRef.current.children)
+            if (!fromBox) return;
+            const from = fromBox.getCenter(new THREE.Vector3()).setY(fromBox.min.y) // punto di partenza del raycast (metà altezza del box)
+
+            raycaster.set(from, new THREE.Vector3(0, -1, 0));
+
+
+
+            let checkFloor = true;
+            colliderBoxes.forEach((box, key) => {
+                if (fromBox.intersectsBox(box)) return; // se il box interseca il box di partenza, lo saltiamo (es. mensole dentro un armadio)
+
+
+                if (!box || key === fromKey) return;
+                const intersectsBox = raycaster.ray.intersectBox(box, new THREE.Vector3());
+
+                const distance = intersectsBox ? intersectsBox.distanceTo(from) : null;
+                if (intersectsBox) {
+                    checkFloor = false;
+                }
+                if (distance !== null && distance > 0.2) {
+                    // intersectionsFound.push({ boxKey: key, intersectsBox, distance });
+                    // intersectionsFound.push({ from, to: intersectsBox, distance });
+                }
+
+            });
+
+
+            const testBox = new THREE.Box3(new THREE.Vector3(from.x - 10, -0.1, from.z - 10), new THREE.Vector3(from.x + 10, 0, from.z + 10));
+
+
+            if (checkFloor) {
+                console.log(from, new THREE.Vector3(from.x, 0, from.z));
+                raycaster.set(from, new THREE.Vector3(0, -1, 0));
+                const intersectsTestBox = raycaster.ray.intersectBox(testBox, new THREE.Vector3());
+                const distance = intersectsTestBox ? intersectsTestBox.distanceTo(from) : null;
+                console.log(intersectsTestBox);
+
+                if (distance !== null && distance > 0.05) {
+                    boxesToTheGround.push(fromBox);
+                    intersectionsFound.push({ from, to: intersectsTestBox, distance });
+                }
+            }
+
+            // from.setX(fromBox.max.x).setY(fromBox.min.y);
+
+            raycaster.set(from.clone().setX(fromBox.max.x - 0.01), new THREE.Vector3(1, 0, 0));
+            colliderBoxes.forEach((box, key) => {
+                if (!box || key === fromKey) return;
+                const intersectsBox = raycaster.ray.intersectBox(box, new THREE.Vector3());
+
+                const distance = intersectsBox ? intersectsBox.distanceTo(from.clone().setX(fromBox.max.x)) : null;
+                if (intersectsBox) {
+                    checkFloor = false;
+                }
+                if (distance !== null && distance > 0.05) {
+
+                    // intersectionsFound.push({ boxKey: key, intersectsBox, distance });
+
+                    intersectionsFound.push({ from: from.clone().setX(fromBox.max.x), to: intersectsBox, distance });
+                }
+
+            });
+
+
+
+
+
+            // const intersects = raycaster.intersectObjects(sceneObjectsGroupRef.current.children, true);
+            // if (intersects.length > 0) {
+            //     const intersect = intersects[0];
+            //     console.log("Intersezione con box:", box);
+            //     console.log("Intersezione trovata con oggetto:", intersect.object);
+
+            //     intersect.object.material.color.set('red'); // evidenzia l'oggetto intersectato cambiandone il colore
+            // }
+
+
+            // if (intersects.length > 0) {
+            //     console.log("Intersezione con box:", box)
+            // }
+        });
+
+        setQuoteLines([
+            ...intersectionsFound,
+
+        ]
+        );
+
+    }, [items, sceneObjectsGroupRef]);
+
+    const accumulatorRef = useRef(0);
 
 
     return (
@@ -243,6 +285,12 @@ export default function Scene3D() {
                 </group>
             </Suspense>
 
+            {/* {Array.from(dropZoneBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.box.max.x - box.box.min.x, box.box.max.y - box.box.min.y, box.box.max.z - box.box.min.z]} position={[box.box.min.x + (box.box.max.x - box.box.min.x) / 2, box.box.min.y + (box.box.max.y - box.box.min.y) / 2, box.box.min.z + (box.box.max.z - box.box.min.z) / 2]}>
+                    <meshBasicMaterial color="green" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
+
             {/* {Array.from(helpersBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
                     <meshBasicMaterial color="blue" opacity={1} />
@@ -250,18 +298,34 @@ export default function Scene3D() {
             ))} */}
             {/*  
 
+            
             {Array.from(colliderBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
                     <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
                 </Box>
             ))} */}
+
+
+
             {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
                     <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
                 </Box>
             ))} */}
 
-            {!movingItemId && <DimensionsHelper items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
+            {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
+                    <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
+
+            {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
+                    <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
+
+            {!movingItemId && <DimensionsHelper labelSize={0.05} items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
 
 
 
@@ -282,6 +346,9 @@ export default function Scene3D() {
             {/* <DraggableBox position={[2, 0.5, 0]} /> */}
 
 
+            {quoteLines.map((line, index) => (
+                <DimensionLine key={index} start={line.from} end={line.to} color="red" label={`${Math.round(line.distance * 100)} cm`} labelSize={0.05} />
+            ))}
             <OrbitControls
                 ref={controlsRef}
                 // enabled={!movingObject}
@@ -301,7 +368,7 @@ export default function Scene3D() {
                 minZoom={100}
                 target={[2, 0, 0]}
 
-                enableZoom={cameraType === "perspective" && lightingPreset !== "none"}
+                // enableZoom={cameraType === "perspective" && lightingPreset !== "none"}
                 mouseButtons={
                     cameraType === "perspective" && lightingPreset !== "none"
                         ? {

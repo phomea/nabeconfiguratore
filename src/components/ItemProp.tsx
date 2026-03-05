@@ -1,5 +1,5 @@
 import { ThreeElement, ThreeElements, useLoader } from "@react-three/fiber";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { Item } from "../context/ItemsContext";
@@ -104,4 +104,4 @@ const ItemProp = (props: ItemPropProps) => {
 }
 
 
-export default ItemProp;
+export default memo(ItemProp);

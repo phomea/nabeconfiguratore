@@ -3,16 +3,24 @@ import './App.css'
 import * as THREE from 'three'
 
 import { Canvas, useThree } from '@react-three/fiber'
+import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import Scene3D from './Scene3D'
-import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
 import useWindowMessages from './hooks/useWindowMessages'
 
 function InvalidateOnDprChange({ dpr }) {
   const { invalidate } = useThree()
+  const [prevDpr, setPrevDpr] = useState(dpr)
+
+  useEffect(() => {
+    if (prevDpr !== dpr) {
+      setPrevDpr(dpr)
+      invalidate()
+    }
+  }, [dpr, prevDpr, invalidate])
   invalidate()
   return null
 }
