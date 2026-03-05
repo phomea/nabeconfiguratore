@@ -1,6 +1,6 @@
-import { Billboard, Html, Line, OrbitControls, Text } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { use, useEffect, useState } from 'react'
+import { Billboard, Html, Line } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useState } from 'react'
 
 type InfoOverlayProps = {
     target: [number, number, number],
@@ -25,9 +25,8 @@ const InfoOverlay = ({ target, text = "", open: openProp = false, children }: In
             y: target[1],
             z: target[2],
         });
-        // const newScale = 0.1 + distance * 0.01; // Adjust the multiplier as needed
         const newScale = 0.1 + distance * 0.1
-        setScale(newScale);
+        setScale(prevScale => (Math.abs(prevScale - newScale) > 0.001 ? newScale : prevScale));
     });
 
 
@@ -60,7 +59,7 @@ const InfoOverlay = ({ target, text = "", open: openProp = false, children }: In
     useEffect(() => {
         if (!open) return;
 
-        const handleClickOutside = (event: MouseEvent) => {
+        const handleClickOutside = () => {
             // Qui potresti voler controllare se il click è effettivamente fuori dal pannello
             // Ad esempio, potresti usare un ref per il pannello e verificare se event.target è al suo interno
             setOpen(false);

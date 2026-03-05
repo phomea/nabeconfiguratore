@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { COLLISION, DROP_ZONE } from "../config/config";
 import { DropZone, Item } from "../types/Item";
 import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
@@ -50,6 +50,11 @@ type ItemsContextType = {
 
 const ItemsContext = React.createContext<ItemsContextType>({} as ItemsContextType);
 
+const createRuntimeId = (): string =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
 export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [items, setItems] = React.useState<Item[]>([]);
     const [selectedItems, setSelectedItems] = React.useState<string[]>([]);
@@ -59,15 +64,22 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
 
-    const undo = () => {
-        const lastState = prevState.pop();
-        if (lastState) {
-            claimedZoneKeys.clear();
-            zoneOccupants.clear();
-            setItems(lastState || []);
-            setPrevState([...prevState]);
-        }
-    };
+    const undo = React.useCallback(() => {
+        setPrevState((prev) => {
+            if (prev.length === 0) return prev;
+
+            const lastState = prev[prev.length - 1];
+            const nextHistory = prev.slice(0, -1);
+
+            if (lastState) {
+                claimedZoneKeys.clear();
+                zoneOccupants.clear();
+                setItems(lastState);
+            }
+
+            return nextHistory;
+        });
+    }, []);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -80,7 +92,46 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [prevState]);
+    }, [undo]);
+
+    // Safety migration: ensure top-level item IDs are unique to keep global maps coherent.
+    useEffect(() => {
+        const seen = new Set<string>();
+        let changed = false;
+        const remap = new Map<string, string>();
+
+        const nextItems = items.map((it) => {
+            const currentId = it.id;
+            if (!currentId || seen.has(currentId)) {
+                const nextId = createRuntimeId();
+                if (currentId && !remap.has(currentId)) {
+                    remap.set(currentId, nextId);
+                }
+                changed = true;
+                seen.add(nextId);
+                return { ...it, id: nextId };
+            }
+
+            seen.add(currentId);
+            return it;
+        });
+
+        if (!changed) return;
+
+        claimedZoneKeys.clear();
+        zoneOccupants.clear();
+        colliderBoxes.clear();
+        helpersBoxes.clear();
+        dropZoneBoxes.clear();
+
+        setSelectedItems((prev) => {
+            const mapped = prev.map((id) => remap.get(id) ?? id);
+            return mapped.filter((id, idx) => mapped.indexOf(id) === idx);
+        });
+        setMovingItemId((prev) => (prev ? (remap.get(prev) ?? prev) : prev));
+        setItems(nextItems);
+        setLastEdit((prev) => prev + 1);
+    }, [items]);
 
     // Preload assets (models, textures, fonts)
     useEffect(() => {
@@ -107,9 +158,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const removeItem = (id: string) => {
         claimedZoneKeys.clear();
-        for (const [zk, occupantId] of zoneOccupants) {
-            if (occupantId === id) { zoneOccupants.delete(zk); break; }
-        }
+        const occupiedZoneKeys = [...zoneOccupants.entries()]
+            .filter(([, occupantId]) => occupantId === id)
+            .map(([zoneKey]) => zoneKey);
+        occupiedZoneKeys.forEach((zoneKey) => zoneOccupants.delete(zoneKey));
         colliderBoxes.delete(id);
         setPrevState(prev => [...prev, items]);
         setItems(prevItems => prevItems.filter(item => item.id !== id));
@@ -219,18 +271,18 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
         }
 
-        const now = Date.now().toString();
+        const newId = createRuntimeId();
+        const childIdPrefix = `${newId}-child-`;
         const newItem: Item = {
             ...item,
-            id: now,
+            id: newId,
             position: position as [number, number, number],
-            items: item.items ? item.items.map(child => ({ ...child, id: now + Math.random().toString() })) : [],
-            helpers: item.helpers ? item.helpers.map(child => ({ ...child, id: now + Math.random().toString() })) : [],
+            items: item.items ? item.items.map((child, idx) => ({ ...child, id: `${childIdPrefix}i-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
+            helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: `${childIdPrefix}h-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
             dropZones: item.dropZones ? [...item.dropZones] : undefined,
         };
 
         if (placedZoneKey) {
-            claimedZoneKeys.add(placedZoneKey);
             zoneOccupants.set(placedZoneKey, newItem.id!);
         }
 
@@ -283,13 +335,21 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const updateSelectedItems = (id?: string) => {
         if (!id) {
-            setSelectedItems(items.filter(item => item.selected).map(item => item.id));
-        } else {
-            items.forEach(item => {
-                item.selected = item.id === id ? item.selected : false;
+            setItems((prevItems) => {
+                setSelectedItems(prevItems.filter(item => item.selected).map(item => item.id));
+                return prevItems;
             });
-            setSelectedItems(selectedItems.includes(id) ? [] : [id]);
+            return;
         }
+
+        setItems((prevItems) => {
+            const targetSelected = !!prevItems.find(item => item.id === id)?.selected;
+            const nextItems = prevItems.map(item =>
+                item.id === id ? item : { ...item, selected: false }
+            );
+            setSelectedItems(targetSelected ? [id] : []);
+            return nextItems;
+        });
     };
 
     const updateItems = () => {
@@ -325,8 +385,93 @@ export type DropZoneEntry = {
 };
 const dropZoneBoxes = new Map<string, DropZoneEntry>();
 const zoneOccupants = new Map<string, string>();
+const EXCLUSIVE_ZONE_ACCEPT_TYPES = new Set(["cubo", "cubo-80", "expansion", "expansion-mini"]);
+const CORE_MODULE_ZONE_TYPES = new Set(["cubo", "cubo-80"]);
+const CORE_MODULE_WIDTH: Record<string, number> = {
+    cubo: 0.625,
+    "cubo-80": 0.825,
+};
+
+const isStructuralZone = (zone: DropZone): boolean =>
+    zone.acceptTypes.some((t) => EXCLUSIVE_ZONE_ACCEPT_TYPES.has(t));
+const isCoreModuleZone = (zone: DropZone): boolean =>
+    zone.acceptTypes.some((t) => CORE_MODULE_ZONE_TYPES.has(t));
 
 // ─── Zone utility functions ─────────────────────────────────────
+
+const stripZoneTypeSuffixFromDirection = (direction: string, acceptTypes: string[]): string => {
+    const lowerDirection = direction.toLowerCase();
+
+    for (const accepted of acceptTypes) {
+        const normalizedAccepted = accepted.toLowerCase();
+        const compactAccepted = normalizedAccepted.replace(/-/g, "");
+        const suffixes = [`-${normalizedAccepted}`, `-${compactAccepted}`];
+
+        for (const suffix of suffixes) {
+            if (!lowerDirection.endsWith(suffix)) continue;
+            const stripped = direction.slice(0, direction.length - suffix.length);
+            return stripped.endsWith("-") ? stripped.slice(0, -1) : stripped;
+        }
+    }
+
+    return direction;
+};
+
+const getDropZoneSlotKey = (entry: DropZoneEntry): string => {
+    const slot = entry.zone.slotKey ?? stripZoneTypeSuffixFromDirection(entry.zone.direction, entry.zone.acceptTypes);
+    return `${entry.parentId}::${slot}`;
+};
+
+/** Collect recursively all items anchored in drop zones whose parent chain starts from `parentId`. */
+const getAnchoredDescendants = (
+    parentId: string,
+    excludeIds?: string[],
+    opts?: { nonStructuralOnly?: boolean },
+): Set<string> => {
+    const descendants = new Set<string>();
+    const queue: string[] = [parentId];
+    const nonStructuralOnly = !!opts?.nonStructuralOnly;
+
+    while (queue.length > 0) {
+        const currentParentId = queue.shift()!;
+        for (const [zoneKey, itemId] of zoneOccupants) {
+            const entry = dropZoneBoxes.get(zoneKey);
+            if (!entry) continue;
+            if (entry.parentId !== currentParentId) continue;
+            if (nonStructuralOnly && isStructuralZone(entry.zone)) continue;
+            if (excludeIds && excludeIds.includes(itemId)) continue;
+            if (descendants.has(itemId)) continue;
+
+            descendants.add(itemId);
+            queue.push(itemId);
+        }
+    }
+
+    return descendants;
+};
+
+/** Collect recursively only descendants connected through cascade-enabled drop zones. */
+const getCascadeDescendants = (parentId: string, excludeIds?: string[]): Set<string> => {
+    const descendants = new Set<string>();
+    const queue: string[] = [parentId];
+
+    while (queue.length > 0) {
+        const currentParentId = queue.shift()!;
+        for (const [zoneKey, itemId] of zoneOccupants) {
+            const entry = dropZoneBoxes.get(zoneKey);
+            if (!entry) continue;
+            if (entry.parentId !== currentParentId) continue;
+            if (!entry.zone.cascade) continue;
+            if (excludeIds && excludeIds.includes(itemId)) continue;
+            if (descendants.has(itemId)) continue;
+
+            descendants.add(itemId);
+            queue.push(itemId);
+        }
+    }
+
+    return descendants;
+};
 
 /** Find all items placed in cascade-enabled drop zones of the given parent */
 const findItemsInDropZones = (parentId: string, excludeIds?: string[]): string[] => {
@@ -346,7 +491,10 @@ const findItemsInDropZones = (parentId: string, excludeIds?: string[]): string[]
 };
 
 /**
- * Check if a zone is occupied by a compatible item.
+ * Check if a zone is occupied.
+ * - If another OCCUPIED drop zone maps to the same physical slot, it's occupied.
+ * - Otherwise, use collider intersection with compatibility filtering to allow embed-style zones
+ *   (e.g. mensole inside a module) while still blocking incompatible collisions.
  * Shared logic used by findAvailableZones, findOverlappingDropZone, and DropZoneHelper.
  */
 const isZoneOccupied = (
@@ -355,38 +503,129 @@ const isZoneOccupied = (
     sceneItems?: Item[],
 ): boolean => {
     const expandedBox = entry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
+    const slotKey = getDropZoneSlotKey(entry);
+    const strictOccupation = isStructuralZone(entry.zone);
+    const coreModuleZone = isCoreModuleZone(entry.zone);
+    const excludedIdsSet = new Set<string>(excludeIds);
+    const anchoredToSameParent = getAnchoredDescendants(entry.parentId, excludeIds, { nonStructuralOnly: true });
 
-    // Check collider box intersection
-    for (const [colliderId, colliderBox] of colliderBoxes) {
-        if (excludeIds.includes(colliderId)) continue;
-        if (colliderId === entry.parentId) continue;
-        if (colliderBox.intersectsBox(expandedBox)) {
-            if (sceneItems) {
-                const occupyingItem = sceneItems.find(i => i.id === colliderId);
-                if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                    return true;
-                }
-            } else {
+    // If caller excludes an item, exclude only descendants that move in cascade with it.
+    for (const excludedId of excludeIds) {
+        const descendants = getCascadeDescendants(excludedId, excludeIds);
+        for (const descendantId of descendants) {
+            excludedIdsSet.add(descendantId);
+        }
+    }
+
+    // 1) Any occupied zone on the same slot blocks this one.
+    // For core module slots, occupancy is derived from module intervals (below), not zoneOccupants.
+    if (!coreModuleZone) {
+        for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
+            if (excludedIdsSet.has(occupantId)) continue;
+            if (occupantId === entry.parentId) continue;
+
+            const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
+            if (!occupiedEntry) continue;
+            const occupiedIsStructural = isStructuralZone(occupiedEntry.zone);
+            if (occupiedEntry.parentId === entry.parentId && !occupiedIsStructural) continue;
+
+            if (getDropZoneSlotKey(occupiedEntry) === slotKey) {
                 return true;
             }
         }
     }
 
-    // Check via zoneOccupants (occupant's collider box against expanded zone)
-    for (const [, occupantId] of zoneOccupants) {
-        if (excludeIds.includes(occupantId)) continue;
-        if (occupantId === entry.parentId) continue;
-        const occupantBox = colliderBoxes.get(occupantId);
-        if (!occupantBox) continue;
-        if (occupantBox.intersectsBox(expandedBox)) {
-            if (sceneItems) {
-                const occupyingItem = sceneItems.find(i => i.id === occupantId);
-                if (occupyingItem?.zoneType && entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+    // For core module slots (cubo/cubo-80), use snapped logical position as occupancy source.
+    // This avoids stale zoneOccupants/collider artifacts with long editing sessions.
+    if (coreModuleZone && sceneItems) {
+        const eps = 0.03;
+        const overlapEps = 0.001;
+        const targetX = entry.box.min.x;
+        const targetY = entry.box.min.y;
+        const targetZ = entry.box.min.z;
+
+        const candidateTypes = entry.zone.acceptTypes.filter((t) => CORE_MODULE_ZONE_TYPES.has(t));
+        const candidateWidths = candidateTypes
+            .map((t) => CORE_MODULE_WIDTH[t])
+            .filter((w): w is number => typeof w === "number");
+        if (candidateWidths.length === 0) {
+            return false;
+        }
+
+        for (const sceneItem of sceneItems) {
+            if (!sceneItem.id) continue;
+            if (excludedIdsSet.has(sceneItem.id)) continue;
+            if (sceneItem.id === entry.parentId) continue;
+            if (anchoredToSameParent.has(sceneItem.id)) continue;
+
+            const occupyingType = sceneItem.zoneType;
+            if (!occupyingType || !CORE_MODULE_ZONE_TYPES.has(occupyingType)) continue;
+            const occupyingWidth = CORE_MODULE_WIDTH[occupyingType];
+            if (typeof occupyingWidth !== "number") continue;
+
+            const [ix, iy, iz] = sceneItem.position;
+            if (Math.abs(iy - targetY) > eps || Math.abs(iz - targetZ) > eps) {
+                continue;
+            }
+
+            const itemStart = ix;
+            const itemEnd = itemStart + occupyingWidth;
+
+            for (const targetWidth of candidateWidths) {
+                const zoneStart = targetX;
+                const zoneEnd = zoneStart + targetWidth;
+                const overlaps = zoneStart < itemEnd - overlapEps && zoneEnd > itemStart + overlapEps;
+                if (overlaps) {
                     return true;
                 }
-            } else {
+            }
+        }
+    }
+
+    // 2) Collider box intersection (compatibility-aware when item list is available).
+    for (const [colliderId, colliderBox] of colliderBoxes) {
+        if (excludedIdsSet.has(colliderId)) continue;
+        if (colliderId === entry.parentId) continue;
+        if (anchoredToSameParent.has(colliderId)) continue;
+
+        if (!colliderBox.intersectsBox(expandedBox)) continue;
+
+        // Structural connection slots are exclusive by physical occupancy.
+        if (strictOccupation) {
+            // Core module slots are handled by slotKey + snapped-position checks above.
+            if (coreModuleZone) {
+                continue;
+            }
+
+            if (!sceneItems) {
                 return true;
             }
+
+            const occupyingItem = sceneItems.find(i => i.id === colliderId);
+            const occupyingType = occupyingItem?.zoneType;
+            if (!occupyingType) {
+                continue;
+            }
+
+            // Ignore non-structural colliders (e.g. mensole) for structural slots.
+            if (!EXCLUSIVE_ZONE_ACCEPT_TYPES.has(occupyingType)) {
+                continue;
+            }
+
+            // Any structural occupier makes a structural slot unavailable.
+            return true;
+        }
+
+        if (!sceneItems) {
+            return true;
+        }
+
+        const occupyingItem = sceneItems.find(i => i.id === colliderId);
+        if (!occupyingItem?.zoneType) {
+            return true;
+        }
+        if (entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+            return true;
         }
     }
 
@@ -403,7 +642,6 @@ const findAvailableZones = (
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
-        if (claimedZoneKeys.has(zoneKey)) continue;
         if (isZoneOccupied(entry, excludeIds, sceneItems)) continue;
 
         available.push({

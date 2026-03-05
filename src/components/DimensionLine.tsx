@@ -34,6 +34,28 @@ export function DimensionLine({
         Math.abs(endV.y - startV.y),
         Math.abs(endV.z - startV.z)
     );
+
+    const fontSize = useMemo(() => {
+        const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+        const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+        // Normalizziamo la lunghezza in un range utile e applichiamo una curva dolce.
+        const spanNorm = clamp((maxComponent - 0.15) / 1.2, 0, 1);
+        const spanCurve = smoothstep(spanNorm);
+
+        // Differenza più contenuta tra quote corte e lunghe.
+        const minScale = 0.72;
+        const maxScale = 1.18;
+        const scale = minScale + (maxScale - minScale) * spanCurve;
+
+        // Etichette lunghe leggermente più piccole, ma senza crolli.
+        const chars = label?.length ?? 0;
+        const lengthNorm = clamp((chars - 6) / 14, 0, 1);
+        const lengthFactor = 1 - lengthNorm * 0.12;
+
+        return labelSize * scale * lengthFactor;
+    }, [label, labelSize, maxComponent]);
+
     return (
         <group>
             {/* linea principale */}
@@ -44,7 +66,7 @@ export function DimensionLine({
                 <Billboard position={midPoint.toArray()} >
                     <Text
                         // position={midPoint.toArray()}
-                        fontSize={labelSize * maxComponent}
+                        fontSize={fontSize}
                         color={color}
                         anchorX="center"
                         anchorY="middle"

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Billboard, Line, Text, useTexture } from "@react-three/drei";
 import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
 import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
-import React, { Suspense, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { ThreeElements, useFrame, useLoader } from "@react-three/fiber";
 import { colliderBoxes, computeBoundingBox, hasOverlapWithOthers, helpersBoxes, useItems } from "../context/ItemsContext";
 
@@ -44,7 +44,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   const { model, position = [0, 0, 0], rotation = [0, 0, 0] } = item;
 
 
-  const { lastEdit, items, movingItemId, editItem, groupItems } = useItems();
+  const { lastEdit, items, movingItemId, editItem } = useItems();
 
 
   const isOverlapping = useRef<string | null>(null);
@@ -192,12 +192,122 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   }, []);
 
   const [processedBehaviors, setProcessedBehaviors] = React.useState<any[]>([]);
-  const [distanceLines, setDistanceLines] = React.useState<Array<{
+  const distanceLines = React.useMemo<Array<{
     start: [number, number, number];
     end: [number, number, number];
     offset: [number, number, number];
     label: string;
-  }>>([]);
+  }>>(() => {
+    const showDistanceBehaviors = item.behaviors?.filter(b => b.type === "showDistances") ?? [];
+    if ((movingItemId !== item.id && !item.selected) || showDistanceBehaviors.length === 0) {
+      return [];
+    }
+
+    const newDistanceLines: Array<{
+      start: [number, number, number];
+      end: [number, number, number];
+      offset: [number, number, number];
+      label: string;
+    }> = [];
+
+    for (const behavior of showDistanceBehaviors) {
+      const axis = behavior.rules.axis ?? "y";
+      const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
+      const lineOffset = behavior.rules.offset ?? [0, 0, 0];
+
+      type BoxEntry = { item: Item; box: THREE.Box3 };
+      const allWithBoxes: BoxEntry[] = items
+        .filter(i => behavior.rules.targets.includes(i.model!))
+        .map(i => ({ item: i, box: colliderBoxes.get(i.id!) }))
+        .filter((entry): entry is BoxEntry => entry.box != null);
+
+      const thisEntry = allWithBoxes.find(e => e.item.id === item.id);
+      const others = allWithBoxes.filter(e => e.item.id !== item.id);
+
+      const columns: BoxEntry[][] = [];
+      for (const entry of others) {
+        let added = false;
+        for (const col of columns) {
+          const rep = col[0];
+          let overlaps = true;
+          for (let a = 0; a < 3; a++) {
+            if (a === axisIndex) continue;
+            if (entry.box.min.getComponent(a) >= rep.box.max.getComponent(a) ||
+              entry.box.max.getComponent(a) <= rep.box.min.getComponent(a)) {
+              overlaps = false;
+              break;
+            }
+          }
+          if (overlaps) { col.push(entry); added = true; break; }
+        }
+        if (!added) columns.push([entry]);
+      }
+
+      if (thisEntry && columns.length > 0) {
+        const thisCenter = thisEntry.box.getCenter(new THREE.Vector3());
+        let bestCol = columns[0];
+        let bestDist = Infinity;
+        for (const col of columns) {
+          const repCenter = col[0].box.getCenter(new THREE.Vector3());
+          let dist = 0;
+          for (let a = 0; a < 3; a++) {
+            if (a === axisIndex) continue;
+            dist += Math.abs(thisCenter.getComponent(a) - repCenter.getComponent(a));
+          }
+          if (dist < bestDist) { bestDist = dist; bestCol = col; }
+        }
+        bestCol.push(thisEntry);
+      } else if (thisEntry) {
+        columns.push([thisEntry]);
+      }
+
+      for (const col of columns) {
+        if (col.length < 2) continue;
+
+        col.sort((a, b) => {
+          const cA = (a.box.min.getComponent(axisIndex) + a.box.max.getComponent(axisIndex)) * 0.5;
+          const cB = (b.box.min.getComponent(axisIndex) + b.box.max.getComponent(axisIndex)) * 0.5;
+          return cA - cB;
+        });
+
+        for (let idx = 0; idx < col.length - 1; idx++) {
+          const curr = col[idx];
+          const next = col[idx + 1];
+
+          const gapStart = curr.box.max.getComponent(axisIndex);
+          const gapEnd = next.box.min.getComponent(axisIndex);
+          const gap = gapEnd - gapStart;
+
+          const currCenter = curr.box.getCenter(new THREE.Vector3());
+          const nextCenter = next.box.getCenter(new THREE.Vector3());
+
+          const startPt: [number, number, number] = [0, 0, 0];
+          const endPt: [number, number, number] = [0, 0, 0];
+
+          for (let a = 0; a < 3; a++) {
+            if (a === axisIndex) {
+              startPt[a] = gapStart - position[a];
+              endPt[a] = gapEnd - position[a];
+            } else {
+              const avg = (currCenter.getComponent(a) + nextCenter.getComponent(a)) * 0.5;
+              startPt[a] = avg - position[a];
+              endPt[a] = avg - position[a];
+            }
+          }
+
+          const distanceCm = Math.abs(gap * 100);
+          newDistanceLines.push({
+            start: startPt,
+            end: endPt,
+            offset: lineOffset as [number, number, number],
+            label: `${distanceCm.toFixed(1)} cm`,
+          });
+        }
+      }
+    }
+
+    return newDistanceLines;
+  }, [item.id, item.selected, item.behaviors, items, movingItemId, position[0], position[1], position[2], lastEdit]);
 
   useEffect(() => {
     if (!item.behaviors) return;
@@ -283,127 +393,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   // snapToHelper: skip only when THIS item is being dragged
   useFrame(() => {
-
-    // --- showDistances: compute distance lines between target items ---
-    const showDistanceBehaviors = item.behaviors?.filter(b => b.type === "showDistances") ?? [];
-    const newDistanceLines: typeof distanceLines = [];
-
-    if ((movingItemId === item.id || item.selected) && showDistanceBehaviors.length > 0) {
-
-      for (const behavior of showDistanceBehaviors) {
-        const axis = behavior.rules.axis ?? "y";
-        const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
-        const lineOffset = behavior.rules.offset ?? [0, 0, 0];
-
-        // Find all scene items matching the target model types
-        const targetItems = items.filter(i =>
-          behavior.rules.targets.includes(i.model!)
-        );
-
-        // Get collider boxes, skip items without one
-        type BoxEntry = { item: Item; box: THREE.Box3 };
-        const allWithBoxes: BoxEntry[] = targetItems
-          .map(i => ({ item: i, box: colliderBoxes.get(i.id!) }))
-          .filter((entry): entry is BoxEntry => entry.box != null);
-
-        // --- Column grouping ---
-        // Separate dragged item from others (its box moves during drag)
-        const thisEntry = allWithBoxes.find(e => e.item.id === item.id);
-        const others = allWithBoxes.filter(e => e.item.id !== item.id);
-
-        // Group NON-dragged items into columns (overlap on non-measurement axes)
-        const columns: BoxEntry[][] = [];
-        for (const entry of others) {
-          let added = false;
-          for (const col of columns) {
-            const rep = col[0];
-            let overlaps = true;
-            for (let a = 0; a < 3; a++) {
-              if (a === axisIndex) continue;
-              if (entry.box.min.getComponent(a) >= rep.box.max.getComponent(a) ||
-                entry.box.max.getComponent(a) <= rep.box.min.getComponent(a)) {
-                overlaps = false;
-                break;
-              }
-            }
-            if (overlaps) { col.push(entry); added = true; break; }
-          }
-          if (!added) columns.push([entry]);
-        }
-
-        // Assign dragged item to nearest column (by center distance on non-measurement axes)
-        if (thisEntry && columns.length > 0) {
-          const thisCenter = thisEntry.box.getCenter(new THREE.Vector3());
-          let bestCol = columns[0];
-          let bestDist = Infinity;
-          for (const col of columns) {
-            const repCenter = col[0].box.getCenter(new THREE.Vector3());
-            let dist = 0;
-            for (let a = 0; a < 3; a++) {
-              if (a === axisIndex) continue;
-              dist += Math.abs(thisCenter.getComponent(a) - repCenter.getComponent(a));
-            }
-            if (dist < bestDist) { bestDist = dist; bestCol = col; }
-          }
-          bestCol.push(thisEntry);
-        } else if (thisEntry) {
-          columns.push([thisEntry]);
-        }
-
-        // Process ALL columns (show distances everywhere, not just the dragged item's column)
-        for (const col of columns) {
-          if (col.length < 2) continue;
-
-          // Sort by center on measurement axis
-          col.sort((a, b) => {
-            const cA = (a.box.min.getComponent(axisIndex) + a.box.max.getComponent(axisIndex)) * 0.5;
-            const cB = (b.box.min.getComponent(axisIndex) + b.box.max.getComponent(axisIndex)) * 0.5;
-            return cA - cB;
-          });
-
-          // Compute pairwise distances between consecutive items
-          for (let idx = 0; idx < col.length - 1; idx++) {
-            const curr = col[idx];
-            const next = col[idx + 1];
-
-            const gapStart = curr.box.max.getComponent(axisIndex);
-            const gapEnd = next.box.min.getComponent(axisIndex);
-            const gap = gapEnd - gapStart;
-
-            // Average center on the other two axes for line placement
-            const currCenter = curr.box.getCenter(new THREE.Vector3());
-            const nextCenter = next.box.getCenter(new THREE.Vector3());
-
-            const startPt: [number, number, number] = [0, 0, 0];
-            const endPt: [number, number, number] = [0, 0, 0];
-
-            for (let a = 0; a < 3; a++) {
-              if (a === axisIndex) {
-                startPt[a] = gapStart - position[a];
-                endPt[a] = gapEnd - position[a];
-              } else {
-                const avg = (currCenter.getComponent(a) + nextCenter.getComponent(a)) * 0.5;
-                startPt[a] = avg - position[a];
-                endPt[a] = avg - position[a];
-              }
-            }
-
-            const distanceCm = Math.abs(gap * 100);
-            newDistanceLines.push({
-              start: startPt,
-              end: endPt,
-              offset: lineOffset as [number, number, number],
-              label: `${distanceCm.toFixed(1)} cm`,
-            });
-          }
-        }
-      }
-    }
-
-    setDistanceLines(newDistanceLines);
-
-
-
     if (!item.behaviors || movingItemId === item.id || isViewOnly(lightingPreset)) return;
     for (const behavior of item.behaviors) {
       if (behavior.type !== "snapToHelper") continue;
@@ -421,15 +410,6 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
   });
-
-  const adjustedPosition = React.useMemo(() => {
-    const scale = item.scale || [1, 1, 1];
-    return [
-      position[0] * (1 / scale[0]),
-      position[1] * (1 / scale[1]),
-      position[2] * (1 / scale[2]),
-    ];
-  }, [position, item.scale]);
 
   return (
     <>

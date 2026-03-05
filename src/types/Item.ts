@@ -22,6 +22,8 @@ export type IItemInfo = {
 
 export type DropZone = {
   direction: string;
+  /** Optional manual key to group alternative drop zones that represent the same physical slot. */
+  slotKey?: string;
   offset: [number, number, number];
   scale?: [number, number, number];
   snapToZone?: [boolean, boolean, boolean];

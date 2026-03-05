@@ -1,66 +1,64 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-enum MessageType {
-    UPDATE_CONFIG = "updateConfig",
-    CONFIG_LOADED = "configLoaded",
-    ERROR = "error"
-}
-
+type WindowMessageCallback = (payload: unknown) => void;
 
 const useWindowMessages = () => {
-    const [callbacks, setCallbacks] = useState({});
+    const callbacksRef = useRef<Record<string, WindowMessageCallback>>({});
     const [ready, setReady] = useState(false);
 
+    const sendWindowMessage = useCallback((type: string, payload: unknown) => {
+        window.parent.postMessage({ type, payload }, "*");
+    }, []);
+
+    const on = useCallback((type: string, callback: WindowMessageCallback) => {
+        callbacksRef.current[type] = callback;
+    }, []);
+
+    const init = useCallback(() => {
+        setReady(true);
+    }, []);
+
     useEffect(() => {
-        const handleMessage = (event) => {
-            if (event.data.type.startsWith("configurator:")) {
-                const type = event.data.type.replace("configurator:", "");
-                if (callbacks[type]) {
-                    callbacks[type](event.data.payload);
-                }
+        const handleMessage = (event: MessageEvent) => {
+            const data = event.data;
+            if (!data || typeof data.type !== "string") return;
+            if (!data.type.startsWith("configurator:")) return;
+
+            const type = data.type.replace("configurator:", "");
+            const callback = callbacksRef.current[type];
+            if (callback) {
+                callback(data.payload);
             }
         };
 
-        window.addEventListener('message', handleMessage);
-
+        window.addEventListener("message", handleMessage);
         return () => {
-            window.removeEventListener('message', handleMessage);
+            window.removeEventListener("message", handleMessage);
         };
-    }, [callbacks]);
+    }, []);
 
-    const on = (type, callback) => {
-        setCallbacks((prev) => ({ ...prev, [type]: callback }));
-    };
-
-    const sendWindowMessage = (type, payload) => {
-        window.parent.postMessage({ type, payload }, '*');
-    };
-
-    const health = (event) => {
-        if (event.data.type == "configurator:health") {
-            alert("Health: ok");
-        }
-    }
-    const init = () => {
-        setReady(true);
-    };
     useEffect(() => {
-        if (ready) {
-            sendWindowMessage("configurator:ready", { timestamp: Date.now() });
-            window.addEventListener('message', health);
-        }
-        return () => {
-            window.removeEventListener('message', health);
+        if (!ready) return;
+
+        const handleHealth = (event: MessageEvent) => {
+            if (event.data?.type === "configurator:health") {
+                alert("Health: ok");
+            }
         };
-    }, [ready]);
+
+        sendWindowMessage("configurator:ready", { timestamp: Date.now() });
+        window.addEventListener("message", handleHealth);
+
+        return () => {
+            window.removeEventListener("message", handleHealth);
+        };
+    }, [ready, sendWindowMessage]);
+
     return {
         init,
         onWindowMessage: on,
-        sendWindowMessage
-
-    }
-
+        sendWindowMessage,
+    };
 };
-
 
 export default useWindowMessages;

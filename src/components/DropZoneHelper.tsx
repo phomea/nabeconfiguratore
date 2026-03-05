@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import {
   dropZoneBoxes,
   isZoneOccupied,
@@ -31,7 +31,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   const hasSize = parentBBoxSize[0] > 0 && parentBBoxSize[1] > 0 && parentBBoxSize[2] > 0;
 
   // Register/unregister bounding box in the global map (needed for auto-placement on click)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!hasSize) return;
 
     const worldPos = new THREE.Vector3(
@@ -79,7 +79,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
 
     const excludeIds = [movingItemId, parentId].filter(Boolean) as string[];
     return isZoneOccupied(entry, excludeIds, items);
-  }, [zoneKey, parentId, movingItemId, lastEdit, hasSize]);
+  }, [zoneKey, parentId, movingItemId, lastEdit, hasSize, items]);
 
   const isHovered = hoveredDropZoneKey === zoneKey;
   const showVisual = !!isCompatible && !isOccupied && hasSize;

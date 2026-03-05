@@ -4,37 +4,38 @@ import * as THREE from 'three'
 
 import { Canvas, useThree } from '@react-three/fiber'
 import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
-import Scene3D from './Scene3D'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
 import useWindowMessages from './hooks/useWindowMessages'
 
+const Scene3D = lazy(() => import('./Scene3D'))
+
 function InvalidateOnDprChange({ dpr }) {
   const { invalidate } = useThree()
-  const [prevDpr, setPrevDpr] = useState(dpr)
+  const prevDprRef = useRef(dpr)
 
   useEffect(() => {
-    if (prevDpr !== dpr) {
-      setPrevDpr(dpr)
+    if (prevDprRef.current !== dpr) {
+      prevDprRef.current = dpr
       invalidate()
     }
-  }, [dpr, prevDpr, invalidate])
-  invalidate()
+  }, [dpr, invalidate])
+
   return null
 }
 
 
 function App() {
-  const { init } = useWindowMessages();
+  const { init } = useWindowMessages()
 
   useEffect(() => {
     init()
   }, [init])
 
-  const { movingObject, setMovingObject, lightingPreset } = useCustomization();
-  const { addItem, setSelectedItems, editItem, items } = useItems();
+  const { movingObject, setMovingObject, lightingPreset } = useCustomization()
+  const { addItem, editItem, items } = useItems()
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
@@ -82,6 +83,14 @@ function App() {
     }
 
     lerpRef.current = requestAnimationFrame(animate)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (lerpRef.current) {
+        cancelAnimationFrame(lerpRef.current)
+      }
+    }
   }, [])
 
   const handleWheel = useCallback((e) => {
@@ -136,7 +145,9 @@ function App() {
       onPointerUp={handlePointerUp}
     >
       <InvalidateOnDprChange dpr={dpr} />
-      <Scene3D />
+      <Suspense fallback={null}>
+        <Scene3D />
+      </Suspense>
     </Canvas>
   )
 }

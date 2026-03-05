@@ -1,20 +1,25 @@
 import * as THREE from 'three'
 
-import { Box, OrbitControls, Sphere, Torus } from '@react-three/drei'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { OrbitControls } from '@react-three/drei'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { colliderBoxes, useItems } from './context/ItemsContext'
 
 import { DimensionLine } from './components/DimensionLine'
 import { DimensionsHelper } from './components/DimensionHelper'
-import DynamicLight from './environments/DynamicLight'
 import MovingItem from './components/MovingItem'
-import NoEnvironment from './environments/NoEnvironment'
-import RoomStandard from './environments/RoomStandard'
-import StudioLight from './environments/StudioLight'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
-import { useFrame } from '@react-three/fiber'
 import { useThree } from '@react-three/fiber'
+
+const DynamicLight = lazy(() => import('./environments/DynamicLight'))
+const NoEnvironment = lazy(() => import('./environments/NoEnvironment'))
+const RoomStandard = lazy(() => import('./environments/RoomStandard'))
+const StudioLight = lazy(() => import('./environments/StudioLight'))
+
+const DEFAULT_SCENE_BOX = new THREE.Box3(
+    new THREE.Vector3(-1, 0, -1),
+    new THREE.Vector3(1, 1, 1)
+)
 
 export default function Scene3D() {
     const { cameraType, Camera } = useCameraContext();
@@ -32,21 +37,29 @@ export default function Scene3D() {
         camera.layers.enable(10) // abilitiamo anche il layer 10, per vedere gli helper
     }, [scene, camera])
     const { lightingPreset } = useCustomization();
-    const { items, lastEdit, movingItemId } = useItems();
+    const { items, movingItemId } = useItems();
     const sceneObjectsGroupRef = useRef();
-    const bboxScene = useRef(new THREE.Box3());
-    const excludeLayerMask = new THREE.Layers()
-    excludeLayerMask.set(10) // layer 10 è quello degli helper, che vogliamo escludere dai calcoli dei bounds
+    const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
+    const controlsRef = useRef(null)
+    const fixedCamera = useRef(new THREE.Vector3(-1, 1, 3))
+    const excludeLayerMask = useMemo(() => {
+        const mask = new THREE.Layers()
+        mask.set(10)
+        return mask
+    }, [])
 
-    function computeSceneBounds(root) {
+    const setSceneGroupRef = useCallback((node) => {
+        sceneObjectsGroupRef.current = node
+        setSceneObjectsGroup(node)
+    }, [])
+
+    const computeSceneBounds = useCallback((root) => {
         const box = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0))
         const tempBox = new THREE.Box3()
 
         root.traverse((obj) => {
-            // salta gli oggetti marcati come helper
             if (obj.userData?.excludeFromBounds || obj.userData?.isHelper || obj.layers.test(excludeLayerMask)) return
 
-            // considera solo Mesh (o anche InstancedMesh, Line, ecc. se ti servono)
             if (obj.isMesh) {
                 obj.geometry.computeBoundingBox()
                 tempBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld)
@@ -55,114 +68,40 @@ export default function Scene3D() {
         })
 
         return box
-    }
+    }, [excludeLayerMask])
 
+    const sceneBox = useMemo(() => {
+        const roomWidth = Number(window.$_GET['roomWidth'])
+        const roomHeight = Number(window.$_GET['roomHeight'])
+        const roomDepth = Number(window.$_GET['roomDepth'])
 
-    useEffect(() => {
-        if (window.$_GET['roomWidth'] && window.$_GET['roomHeight'] && window.$_GET['roomDepth']) {
-
-            const box = new THREE.Box3(new THREE.Vector3(-window.$_GET['roomWidth'] / 2, 0, -window.$_GET['roomDepth'] / 2), new THREE.Vector3(window.$_GET['roomWidth'] / 2, window.$_GET['roomHeight'], window.$_GET['roomDepth'] / 2));
-            bboxScene.current.copy(box);
-            return;
-        }
-        if (sceneObjectsGroupRef.current) {
-
-            const group = sceneObjectsGroupRef.current;
-            const bbox = computeSceneBounds(group)
-
-            bboxScene.current.copy(new THREE.Box3(bbox.min.clone().sub(new THREE.Vector3(1, 0, 0)), bbox.max.clone().add(new THREE.Vector3(1, 1, 2))));
-            // const bbox = new THREE.Box3().setFromObject(group);
-            // bboxScene.current.copy(bbox);
-        }
-    }, [items, lastEdit]);
-
-
-    const controlsRef = useRef(null)
-
-    const boxSize = bboxScene?.current.getSize(new THREE.Vector3());
-
-    const fixedTarget = new THREE.Vector3(0, 0, 0)    // esempio: altezza 1, Z 0
-
-    const fixedCamera = useRef(new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3)))    // posizione “base” della camera
-
-
-    const [maxDistance, setMaxDistance] = useState(6)
-
-    // const fixedCamera = new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3))    // posizione “base” della camera
-
-
-
-    useEffect(() => {
-        if (movingItemId) return;
-        fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize?.x, boxSize?.y, boxSize?.z, 3));
-    }, [boxSize?.x, boxSize?.y, boxSize?.z, items, movingItemId]);
-
-    useFrame(() => {
-        return;
-
-
-        if (movingItemId) return;
-        if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
-        const center = bboxScene.current.getCenter(new THREE.Vector3());
-        if (!center) return
-        const controls = controlsRef.current
-        if (!controls) return
-
-
-        const targetZ = fixedCamera.current.z;
-        const epsilon = 0.0001;
-
-        const t = controls.target
-        const c = controls.object.position
-
-        // const newx = t.x - bboxScene.current.getCenter(new THREE.Vector3()).x
-        // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
-
-
-        // let newZ = Math.round(c.z) * 100 / 100;
-        // if (Math.round(fixedCamera.current.z) * 100 / 100 > newZ) {
-        //     newZ = Math.round((c.z + 0.01) * 100) / 100
-        // } else if (Math.round(fixedCamera.current.z) * 100 / 100 < newZ) {
-        //     newZ = Math.round((c.z - 0.01) * 100) / 100
-        // }
-        // c.set(c.x, c.y, newZ)
-        // // c.set(c.x, c.y, c.z)
-        // // consenti il pan solo lungo X
-        // // t.set(c.x / 3 * 2, c.y / 2, t.z)
-        // t.set(c.x, c.y, t.z)
-
-        // console.log(newZ, fixedCamera.current.z)
-        // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
-        // t.set(center.x, center.y, fixedTarget.z)
-
-        const dz = targetZ - c.z;
-        if (Math.abs(dz) < epsilon) {
-            c.z = targetZ;
-        } else {
-            // interpolazione dolce verso targetZ
-            const lerpFactor = 0.1; // 0.05–0.2 a seconda di quanto "veloce" lo vuoi
-            c.z = c.z + dz * lerpFactor;
+        if (Number.isFinite(roomWidth) && Number.isFinite(roomHeight) && Number.isFinite(roomDepth)) {
+            return new THREE.Box3(
+                new THREE.Vector3(-roomWidth / 2, 0, -roomDepth / 2),
+                new THREE.Vector3(roomWidth / 2, roomHeight, roomDepth / 2)
+            )
         }
 
-        t.set(c.x, c.y, t.z);
+        if (!sceneObjectsGroup || items.length === 0) return DEFAULT_SCENE_BOX.clone()
 
-        controls.update()
-    })
-
-
-
-    const [quoteLines, setQuoteLines] = useState([]);
-
+        const bbox = computeSceneBounds(sceneObjectsGroup)
+        return new THREE.Box3(
+            bbox.min.clone().sub(new THREE.Vector3(1, 0, 0)),
+            bbox.max.clone().add(new THREE.Vector3(1, 1, 2))
+        )
+    }, [sceneObjectsGroup, items, computeSceneBounds]);
 
     useEffect(() => {
-        console.log(sceneObjectsGroupRef.current);
-
+        if (movingItemId) return
+        const boxSize = sceneBox.getSize(new THREE.Vector3())
+        fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize.x, boxSize.y, boxSize.z, 3))
+    }, [sceneBox, movingItemId]);
+    const quoteLines = useMemo(() => {
         const intersectionsFound = [];
-        const boxesToTheGround = [];
+        if (items.length === 0) return intersectionsFound;
 
-        if (!sceneObjectsGroupRef.current) return;
+        if (!sceneObjectsGroup) return [];
         colliderBoxes.forEach((fromBox, fromKey) => {
-            console.log(sceneObjectsGroupRef.current.children)
             if (!fromBox) return;
             const from = fromBox.getCenter(new THREE.Vector3()).setY(fromBox.min.y) // punto di partenza del raycast (metà altezza del box)
 
@@ -194,14 +133,11 @@ export default function Scene3D() {
 
 
             if (checkFloor) {
-                console.log(from, new THREE.Vector3(from.x, 0, from.z));
                 raycaster.set(from, new THREE.Vector3(0, -1, 0));
                 const intersectsTestBox = raycaster.ray.intersectBox(testBox, new THREE.Vector3());
                 const distance = intersectsTestBox ? intersectsTestBox.distanceTo(from) : null;
-                console.log(intersectsTestBox);
 
                 if (distance !== null && distance > 0.05) {
-                    boxesToTheGround.push(fromBox);
                     intersectionsFound.push({ from, to: intersectsTestBox, distance });
                 }
             }
@@ -245,42 +181,34 @@ export default function Scene3D() {
             // }
         });
 
-        setQuoteLines([
-            ...intersectionsFound,
-
-        ]
-        );
-
-    }, [items, sceneObjectsGroupRef]);
-
-    const accumulatorRef = useRef(0);
+        return intersectionsFound;
+    }, [items, raycaster, sceneObjectsGroup]);
 
 
     return (
         <>
             <Camera />
-            {lightingPreset === 'none' && <NoEnvironment />}
-
-
-            {lightingPreset === 'studio' && <StudioLight bBox={bboxScene.current} />}
-            {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={bboxScene.current} preset={lightingPreset} />}
-            {/* {lightingPreset === 'daylight' && <Daylight bBox={bboxScene.current} />}
-            {lightingPreset === 'nightlight' && <Nightlight bBox={bboxScene.current} />} */}
-
-
-
-            <group visible={lightingPreset !== 'none'}><RoomStandard bBox={bboxScene.current} /></group>
+            <Suspense fallback={null}>
+                {lightingPreset === 'none' && <NoEnvironment />}
+                {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}
+                {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={sceneBox} preset={lightingPreset} />}
+                {lightingPreset !== 'none' && (
+                    <group>
+                        <RoomStandard bBox={sceneBox} />
+                    </group>
+                )}
+            </Suspense>
 
 
             <Suspense fallback={null}>
 
 
-                <group ref={sceneObjectsGroupRef}>
+                <group ref={setSceneGroupRef}>
                     {items.map((item, index) => lightingPreset == "none" ? (
                         // <MovingObject key={index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
-                        <MovingItem key={index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
+                        <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
                     ) : (
-                        <MovingItem key={index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
+                        <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
                     ))}
                 </group>
             </Suspense>

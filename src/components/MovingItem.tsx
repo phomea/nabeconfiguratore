@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { Billboard, Html } from "@react-three/drei";
 import { COLORS, UI } from "../config/config";
-import React, { Suspense, useEffect, useRef } from "react";
+import React, { Suspense, useLayoutEffect, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
 
@@ -41,9 +41,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   const clickDownPos = useRef({ x: 0, y: 0 });
 
-  // Sync mesh position with item state (when not dragging)
-  useEffect(() => {
-    if (!ref.current && movingItemId !== item.id) return;
+  // Sync mesh position with item state before children effects run (bbox init correctness).
+  useLayoutEffect(() => {
+    if (!ref.current) return;
     ref.current.position.set(position[0], position[1], position[2]);
   }, [position[0], position[1], position[2], item.id]);
 
@@ -68,7 +68,6 @@ const MovingItem = ({ item }: MovingItemProps) => {
           if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
 
           editItem(item.id, { selected: !item.selected });
-          item.selected = !item.selected;
           if (modifier === "shift") {
             updateSelectedItems();
           } else {

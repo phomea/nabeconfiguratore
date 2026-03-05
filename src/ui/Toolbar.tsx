@@ -3,7 +3,6 @@ import { useItems } from "../context/ItemsContext";
 const Toolbar = () => {
 
     const handleDragStart = (e, data) => {
-        console.log(data);
         if (data.variants) {
 
             const { variants, ...rest } = data;

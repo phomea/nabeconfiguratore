@@ -8,7 +8,7 @@ const PerformanceController = ({ min = 60, children = null }: { min?: number, ch
     const frames = useRef(0)
     const [fps, setFps] = useState(60)
 
-    useFrame((_, delta) => {
+    useFrame(() => {
         const now = performance.now()
         frames.current++
 
@@ -20,7 +20,6 @@ const PerformanceController = ({ min = 60, children = null }: { min?: number, ch
             setFps(currentFps)
             // onFpsChange?.(currentFps)
         }
-        console.log('FPS:', fps.toFixed(1))
     })
     return fps < min ? null : <>{children}</>
 }
