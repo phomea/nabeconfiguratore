@@ -80,7 +80,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (entry.parentId === activeItem.id) continue;
             if (!entry.zone.acceptTypes.includes(activeItem.zoneType)) continue;
 
-            if (isZoneOccupied(entry, excludeIds, sceneItems)) continue;
+            if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey)) continue;
 
             const expandedZone = entry.box.clone().expandByScalar(DROP_ZONE.hoverExpand);
             if (itemBox.intersectsBox(expandedZone)) {

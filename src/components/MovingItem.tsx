@@ -5,6 +5,7 @@ import { COLORS, UI } from "../config/config";
 import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
+import { colliderBoxes, useItems } from "../context/ItemsContext";
 
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
@@ -15,7 +16,6 @@ import StillItem from "./StillItem";
 import { memo } from "react";
 import { useControls } from "../context/ControlsContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
-import { useItems } from "../context/ItemsContext";
 
 type MovingItemProps = ThreeElements['mesh'] & {
   item: Item;
@@ -35,7 +35,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
   const { modifier } = useControls();
-  const { updateSelectedItems, selectedItems, removeItem, editItem, movingItemId } = useItems();
+  const { updateSelectedItems, selectedItems, removeItem, editItem, movingItemId, lastEdit } = useItems();
 
   const { onPointerDown } = useCustomDraggable({
     movingObject: ref,
@@ -91,6 +91,16 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   }, [item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
 
+  const box = colliderBoxes.get(item.id);
+  const centerOfBBox = useMemo(() => {
+    if (box) {
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      return [center.x, center.y, center.z];
+    }
+    return [0, 0, 0];
+
+  }, [box]);
   return (
     <group>
       <mesh
@@ -143,6 +153,71 @@ const MovingItem = ({ item }: MovingItemProps) => {
           />
         </Suspense>
       )}
+
+      {item.variants?.length && !item.variantLocked && (
+        <Billboard
+          position={[
+            centerOfBBox ? centerOfBBox[0] : item.position[0],
+            centerOfBBox ? centerOfBBox[1] : item.position[1],
+            centerOfBBox ? centerOfBBox[2] : item.position[2] + UI.controlsZOffset,
+          ]}
+
+
+
+        >
+          <group>
+            <mesh position={[0, 0, 0]} renderOrder={999}
+
+            >
+              <Html distanceFactor={2} transform renderOrder={999}
+              >
+                <div>
+
+
+                  <div className="flex flex-row">
+
+
+
+                    {/* Variant toggle button */}
+                    {item.variants?.length && !item.variantLocked && (
+                      <div
+                        onPointerEnter={() => {
+                          setItemState("changing")
+                        }}
+                        onPointerLeave={() => {
+                          setItemState("default")
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.variant != undefined) {
+                            const nextIndex =
+                              item.variant + 1 < item.variants!.length
+                                ? item.variant + 1
+                                : 0;
+                            editItem(item.id, {
+                              variant: nextIndex,
+                              ...item.variants![nextIndex],
+                            });
+                          }
+                        }}
+                        style={{ borderRadius: "999px", padding: 4 }}
+                        className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
+                      >
+                        <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
+                          <Lineicons icon={RefreshCircle1ClockwiseBulk} size={18} />
+                        </div>
+                      </div>
+                    )}
+
+                  </div>
+                </div>
+              </Html>
+            </mesh>
+          </group>
+        </Billboard>
+      )}
+
+
 
       {showMenu && (
         <Billboard
@@ -269,8 +344,6 @@ const MovingItem = ({ item }: MovingItemProps) => {
                     </div>
                   </div>
                 </div>
-
-
               </Html>
             </mesh>
           </group>

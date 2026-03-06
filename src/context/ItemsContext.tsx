@@ -145,14 +145,30 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
     }, [undo]);
 
-    // Safety migration: ensure top-level item IDs are unique to keep global maps coherent.
+    // Safety migration: keep scene state coherent after config/runtime changes.
     useEffect(() => {
         const seen = new Set<string>();
         let changed = false;
         const remap = new Map<string, string>();
 
+        const stripLegacyShelfSlotKey = (zone: DropZone): DropZone => {
+            const isLegacyShelfSlot =
+                zone.slotKey === "mensole" &&
+                zone.direction.startsWith("appoggio-mensola-") &&
+                zone.acceptTypes.includes("mensola");
+
+            if (!isLegacyShelfSlot) {
+                return zone;
+            }
+
+            const { slotKey: _slotKey, ...zoneWithoutSlotKey } = zone;
+            changed = true;
+            return zoneWithoutSlotKey;
+        };
+
         const nextItems = items.map((it) => {
-            const currentId = it.id;
+            let nextItem = it;
+            const currentId = nextItem.id;
             if (!currentId || seen.has(currentId)) {
                 const nextId = createRuntimeId();
                 if (currentId && !remap.has(currentId)) {
@@ -160,11 +176,26 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 }
                 changed = true;
                 seen.add(nextId);
-                return { ...it, id: nextId };
+                nextItem = { ...nextItem, id: nextId };
+            } else {
+                seen.add(currentId);
             }
 
-            seen.add(currentId);
-            return it;
+            if (nextItem.dropZones?.length) {
+                let dropZonesChanged = false;
+                const normalizedDropZones = nextItem.dropZones.map((zone) => {
+                    const normalizedZone = stripLegacyShelfSlotKey(zone);
+                    if (normalizedZone !== zone) {
+                        dropZonesChanged = true;
+                    }
+                    return normalizedZone;
+                });
+                if (dropZonesChanged) {
+                    nextItem = { ...nextItem, dropZones: normalizedDropZones };
+                }
+            }
+
+            return nextItem;
         });
 
         if (!changed) return;
@@ -447,6 +478,14 @@ const isStructuralZone = (zone: DropZone): boolean =>
     zone.acceptTypes.some((t) => EXCLUSIVE_ZONE_ACCEPT_TYPES.has(t));
 const isCoreModuleZone = (zone: DropZone): boolean =>
     zone.acceptTypes.some((t) => CORE_MODULE_ZONE_TYPES.has(t));
+const isMontessorianaShelfZone = (zone: DropZone): boolean =>
+    zone.acceptTypes.includes("mensola-montessoriana") ||
+    zone.direction.includes("mensola-montessoriana");
+const isStandardShelfSlotZone = (zone: DropZone): boolean => {
+    if (!zone.direction.startsWith("appoggio-mensola")) return false;
+    if (isMontessorianaShelfZone(zone)) return false;
+    return zone.acceptTypes.some((t) => t === "mensola" || t === "mensola80" || t === "scrivania");
+};
 
 // ─── Zone utility functions ─────────────────────────────────────
 
@@ -552,6 +591,7 @@ const isZoneOccupied = (
     entry: DropZoneEntry,
     excludeIds: string[],
     sceneItems?: Item[],
+    zoneKey?: string,
 ): boolean => {
     const expandedBox = entry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
     const slotKey = getDropZoneSlotKey(entry);
@@ -565,6 +605,33 @@ const isZoneOccupied = (
         const descendants = getCascadeDescendants(excludedId, excludeIds);
         for (const descendantId of descendants) {
             excludedIdsSet.add(descendantId);
+        }
+    }
+
+    // Direct occupancy check by concrete zone key (stable even if dropZoneBoxes is transiently rebuilding).
+    if (zoneKey) {
+        const directOccupantId = zoneOccupants.get(zoneKey);
+        if (directOccupantId && !excludedIdsSet.has(directOccupantId) && directOccupantId !== entry.parentId) {
+            return true;
+        }
+    }
+
+    // Montessori shelf zone and standard shelf slots are mutually exclusive within the same parent module.
+    const blocksMontessoriana = isStandardShelfSlotZone(entry.zone);
+    const blocksStandardShelfSlots = isMontessorianaShelfZone(entry.zone);
+    if (blocksMontessoriana || blocksStandardShelfSlots) {
+        for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
+            if (excludedIdsSet.has(occupantId)) continue;
+            const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
+            if (!occupiedEntry) continue;
+            if (occupiedEntry.parentId !== entry.parentId) continue;
+
+            if (blocksMontessoriana && isMontessorianaShelfZone(occupiedEntry.zone)) {
+                return true;
+            }
+            if (blocksStandardShelfSlots && isStandardShelfSlotZone(occupiedEntry.zone)) {
+                return true;
+            }
         }
     }
 
@@ -693,7 +760,7 @@ const findAvailableZones = (
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
-        if (isZoneOccupied(entry, excludeIds, sceneItems)) continue;
+        if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey)) continue;
 
         available.push({
             zoneKey,

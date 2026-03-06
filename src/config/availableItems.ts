@@ -85,7 +85,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.694, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-2",
@@ -93,7 +92,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.61, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-3",
@@ -101,7 +99,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.527, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-4",
@@ -109,7 +106,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.442, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-5",
@@ -117,7 +113,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.359, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-6",
@@ -125,7 +120,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.276, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-7",
@@ -133,7 +127,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.192, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
         ],
         items: [
@@ -1019,7 +1012,7 @@ export const availableItems: Item[] = [
     zoneType: "mensola-montessoriana",
     behaviors: [],
     variant: 0,
-    menuVisibility: "always",
+
     variants: [
       {
         model: "mensole-montessoriane",

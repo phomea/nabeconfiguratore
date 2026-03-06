@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 
+import { Box, OrbitControls } from '@react-three/drei'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { colliderBoxes, useItems } from './context/ItemsContext'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -7,7 +8,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { DimensionLine } from './components/DimensionLine'
 import { DimensionsHelper } from './components/DimensionHelper'
 import MovingItem from './components/MovingItem'
-import { OrbitControls } from '@react-three/drei'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
 
@@ -327,7 +327,11 @@ export default function Scene3D() {
                 </Box>
             ))} */}
 
-
+            {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
+                    <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
 
             {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
