@@ -41,6 +41,8 @@ export default function Scene3D() {
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
     const controlsRef = useRef(null)
+    const shouldAutoFitRef = useRef(true)
+    const controlsCleanupRef = useRef(null)
     const fixedCamera = useRef(new THREE.Vector3(-1, 1, 3))
     const excludeLayerMask = useMemo(() => {
         const mask = new THREE.Layers()
@@ -95,7 +97,36 @@ export default function Scene3D() {
         if (movingItemId) return
         const boxSize = sceneBox.getSize(new THREE.Vector3())
         fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize.x, boxSize.y, boxSize.z, 3))
+        shouldAutoFitRef.current = true
     }, [sceneBox, movingItemId]);
+
+    const setControlsRef = useCallback((node) => {
+        if (controlsCleanupRef.current) {
+            controlsCleanupRef.current()
+            controlsCleanupRef.current = null
+        }
+
+        controlsRef.current = node
+        if (!node) return
+
+        const handleControlStart = () => {
+            shouldAutoFitRef.current = false
+        }
+
+        node.addEventListener("start", handleControlStart)
+        controlsCleanupRef.current = () => {
+            node.removeEventListener("start", handleControlStart)
+        }
+    }, [])
+
+    useEffect(() => {
+        return () => {
+            if (controlsCleanupRef.current) {
+                controlsCleanupRef.current()
+                controlsCleanupRef.current = null
+            }
+        }
+    }, [])
 
 
     const quoteLines = useMemo(() => {
@@ -146,23 +177,31 @@ export default function Scene3D() {
 
             // from.setX(fromBox.max.x).setY(fromBox.min.y);
 
-            raycaster.set(from.clone().setX(fromBox.max.x - 0.01), new THREE.Vector3(1, 0, 0));
+            const horizontalFrom = from.clone().setX(fromBox.max.x);
+            const horizontalRay = new THREE.Ray(
+                horizontalFrom.clone().setX(fromBox.max.x - 0.01),
+                new THREE.Vector3(1, 0, 0)
+            );
+
+            let nearestHit = null;
+            let nearestDistance = Infinity;
+
             colliderBoxes.forEach((box, key) => {
                 if (!box || key === fromKey) return;
-                const intersectsBox = raycaster.ray.intersectBox(box, new THREE.Vector3());
 
-                const distance = intersectsBox ? intersectsBox.distanceTo(from.clone().setX(fromBox.max.x)) : null;
-                if (intersectsBox) {
-                    checkFloor = false;
+                const hit = horizontalRay.intersectBox(box, new THREE.Vector3());
+                if (!hit) return;
+
+                const distance = hit.distanceTo(horizontalFrom);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearestHit = hit.clone();
                 }
-                if (distance !== null && distance > 0.05) {
-
-                    // intersectionsFound.push({ boxKey: key, intersectsBox, distance });
-
-                    intersectionsFound.push({ from: from.clone().setX(fromBox.max.x), to: intersectsBox, distance });
-                }
-
             });
+
+            if (nearestHit && nearestDistance > 0.05) {
+                intersectionsFound.push({ from: horizontalFrom, to: nearestHit, distance: nearestDistance });
+            }
 
 
 
@@ -194,8 +233,7 @@ export default function Scene3D() {
 
         if (movingItemId) return;
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
-        const center = sceneBox.getCenter(new THREE.Vector3());
-        if (!center) return
+        if (!shouldAutoFitRef.current) return;
         const controls = controlsRef.current
         if (!controls) return
 
@@ -229,6 +267,7 @@ export default function Scene3D() {
         const dz = targetZ - c.z;
         if (Math.abs(dz) < epsilon) {
             c.z = targetZ;
+            shouldAutoFitRef.current = false;
         } else {
             // interpolazione dolce verso targetZ
             const lerpFactor = 0.1; // 0.05–0.2 a seconda di quanto "veloce" lo vuoi
@@ -330,10 +369,10 @@ export default function Scene3D() {
 
 
             {quoteLines.map((line, index) => (
-                <DimensionLine key={index} start={line.from} end={line.to} color="red" label={`${Math.round(line.distance * 100)} cm`} labelSize={0.05} />
+                <DimensionLine key={index} start={line.from} end={line.to} color="black" label={`${Math.round(line.distance * 100)} cm`} labelSize={0.05} />
             ))}
             <OrbitControls
-                ref={controlsRef}
+                ref={setControlsRef}
                 // enabled={!movingObject}
                 makeDefault
                 enableDamping

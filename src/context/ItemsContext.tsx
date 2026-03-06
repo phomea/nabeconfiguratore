@@ -3,14 +3,14 @@ import * as THREE from "three";
 import { COLLISION, DROP_ZONE } from "../config/config";
 import { DropZone, Item } from "../types/Item";
 import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
-import { useEffect } from "react";
+import { invalidate, useLoader } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
-import { useLoader } from "@react-three/fiber";
+import { useEffect } from "react";
 
 export type { Item } from "../types/Item";
 
@@ -50,6 +50,27 @@ type ItemsContextType = {
 
 const ItemsContext = React.createContext<ItemsContextType>({} as ItemsContextType);
 
+const getInitialItems = (): Item[] => {
+    const initItems: Item[] = [];
+    initItems.push(...availableItems.filter(i => i.id === "cubo-scaffale").map(item => {
+        return {
+            ...item,
+            ...item.variants ? item.variants[item.variant ?? 0] : {},
+        }
+    }));
+
+    initItems.push(...availableItems.filter(i => i.id === "mensola-montessoriana").map(item => {
+        return {
+            ...item,
+            ...item.variants ? item.variants[item.variant ?? 0] : {},
+        }
+    }));
+
+    return initItems;
+
+}
+
+
 const createRuntimeId = (): string =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
@@ -60,9 +81,39 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [selectedItems, setSelectedItems] = React.useState<string[]>([]);
     const [lastEdit, setLastEdit] = React.useState<number>(Date.now());
 
+
+
     const [movingItemId, setMovingItemId] = React.useState<string | null>(null);
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
+
+    useEffect(() => {
+
+
+
+        if (!availableItems) return;
+
+        const cubo = availableItems.find(i => i.id === "cubo-scaffale");
+        if (!cubo) return;
+
+        addItem({
+            ...cubo,
+            ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
+        });
+        const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
+
+        invalidate();
+        if (!mensola) return;
+        setTimeout(() => {
+            addItem({
+                ...mensola,
+                ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
+            });
+        }, 1500);
+        invalidate();
+
+    }, [availableItems]);
+
 
     const undo = React.useCallback(() => {
         setPrevState((prev) => {
@@ -527,7 +578,7 @@ const isZoneOccupied = (
             const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
             if (!occupiedEntry) continue;
             const occupiedIsStructural = isStructuralZone(occupiedEntry.zone);
-            if (occupiedEntry.parentId === entry.parentId && !occupiedIsStructural) continue;
+            if (strictOccupation && occupiedEntry.parentId === entry.parentId && !occupiedIsStructural) continue;
 
             if (getDropZoneSlotKey(occupiedEntry) === slotKey) {
                 return true;

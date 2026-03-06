@@ -62,6 +62,13 @@ export const COLORS = {
     hovered: 0.35,
     available: 0.15,
   },
+  itemState: {
+    error: "#ff0000",
+    selected: "#ffff00",
+    hover: "#ffffff",
+    changing: "#aaaaff",
+    deleting: "#ff0000",
+  },
 } as const;
 
 // ─── UI ─────────────────────────────────────────────────────────
@@ -69,7 +76,7 @@ export const UI = {
   /** Pixel threshold to distinguish click from drag */
   clickThreshold: 5,
   /** Billboard offset for item controls */
-  controlsZOffset: 0.3,
+  controlsZOffset: 0.5,
   /** DimensionLine label size */
   dimensionLabelSize: 0.025,
 } as const;

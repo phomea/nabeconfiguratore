@@ -49,11 +49,16 @@ export type IItemBehavior = {
   items?: Partial<Item>[];
 };
 
+export type ItemMenuVisibility = "selected" | "hovered" | "always" | "never";
+
 export type Item = {
   id?: string;
 
   variant?: number;
+  variantLocked?: boolean;
   variants?: Partial<Item>[];
+
+  menuVisibility?: ItemMenuVisibility;
   hideFromCart?: boolean;
 
   transformIndex?: number;

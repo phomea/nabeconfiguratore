@@ -22,20 +22,20 @@ document.location.search.replace(/\??(?:([^=]+)=([^&]*)&?)/g, function () {
 });
 
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <CustomizationProvider>
-      <ControlsProvider>
-        <CameraProvider>
-          <ItemsProvider>
-            {/* <App /> */}
-            {/* <MatrixProvider>  */}
-            {/* <App /> */}
+  // <StrictMode>
+  <CustomizationProvider>
+    <ControlsProvider>
+      <CameraProvider>
+        <ItemsProvider>
+          {/* <App /> */}
+          {/* <MatrixProvider>  */}
+          {/* <App /> */}
 
 
-            <App />
-            <UiMain />
+          <App />
+          <UiMain />
 
-            {/* <div className='flex flex-1'>
+          {/* <div className='flex flex-1'>
               <div className='flex flex-row flex-1'>
                 <div className='flex flex-1'>
 
@@ -54,10 +54,10 @@ createRoot(document.getElementById('root')).render(
                 </div>
               </div>
             </div> */}
-            {/* </MatrixProvider> */}
-          </ItemsProvider>
-        </CameraProvider>
-      </ControlsProvider>
-    </CustomizationProvider>
-  </StrictMode>
+          {/* </MatrixProvider> */}
+        </ItemsProvider>
+      </CameraProvider>
+    </ControlsProvider>
+  </CustomizationProvider>
+  // </StrictMode>
 )

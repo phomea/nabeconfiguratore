@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { Billboard, Html } from "@react-three/drei";
 import { COLORS, UI } from "../config/config";
-import React, { Suspense, useLayoutEffect, useRef } from "react";
+import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
 
@@ -21,16 +21,21 @@ type MovingItemProps = ThreeElements['mesh'] & {
   item: Item;
 };
 
+
+type ItemStates = "default" | "hover" | "selected" | "error" | "changing" | "deleting";
+
 const MovingItem = ({ item }: MovingItemProps) => {
   const { model, position = [0, 0, 0] } = item;
   const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const [hover, setHover] = React.useState(false);
 
 
+  const [itemState, setItemState] = React.useState<ItemStates>("default");
+
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
   const { modifier } = useControls();
-  const { updateSelectedItems, removeItem, editItem, movingItemId } = useItems();
+  const { updateSelectedItems, selectedItems, removeItem, editItem, movingItemId } = useItems();
 
   const { onPointerDown } = useCustomDraggable({
     movingObject: ref,
@@ -47,12 +52,44 @@ const MovingItem = ({ item }: MovingItemProps) => {
     ref.current.position.set(position[0], position[1], position[2]);
   }, [position[0], position[1], position[2], item.id]);
 
-  let color = COLORS.default;
+  let color: string = COLORS.default;
   if (item.selected) {
     color = COLORS.selected;
   } else if (hover) {
     color = COLORS.hover;
   }
+
+  switch (itemState) {
+    case "error":
+      color = COLORS.itemState.error;
+      break;
+    case "selected":
+      color = COLORS.itemState.selected;
+      break;
+    case "hover":
+      color = COLORS.itemState.hover;
+      break;
+    case "changing":
+      color = COLORS.itemState.changing;
+      break;
+    case "deleting":
+      color = COLORS.itemState.deleting;
+      break;
+    default:
+      break;
+  }
+
+
+  // const showMenu = useMemo(() => !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id)) && (item.selected || (item.variants && !item.variantLocked)), [item.selected, item.variants, item.variantLocked, selectedItems, movingItemId]);
+  const showMenu = useMemo(() => {
+    if (item.menuVisibility === "always") return !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id));
+    if (item.menuVisibility === "never") return false;
+    if (movingItemId) return false;
+    if (item.menuVisibility === "hovered") return item.selected || itemState === "hover";
+    // Default to "selected"
+    return item.selected;
+
+  }, [item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
 
   return (
     <group>
@@ -68,18 +105,22 @@ const MovingItem = ({ item }: MovingItemProps) => {
           if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
 
           editItem(item.id, { selected: !item.selected });
-          if (modifier === "shift") {
-            updateSelectedItems();
-          } else {
-            updateSelectedItems(item.id);
-          }
+          updateSelectedItems();
+          // updateSelectedItems();
+          // if (modifier === "shift") {
+          //   updateSelectedItems();
+          // } else {
+          //   updateSelectedItems(item.id);
+          // }
         }}
         onPointerEnter={() => {
           setHover(true);
+          setItemState("hover");
           document.body.style.cursor = "cell";
         }}
         onPointerLeave={() => {
           setHover(false);
+          setItemState("default");
           document.body.style.cursor = "default";
         }}
       >
@@ -103,105 +144,133 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Suspense>
       )}
 
-      {item.selected && (
+      {showMenu && (
         <Billboard
           position={[
             item.position[0],
             item.position[1],
             item.position[2] + UI.controlsZOffset,
           ]}
+
+
         >
           <group>
-            <mesh position={[-0.2, 0, 0]} renderOrder={999}>
-              <Html distanceFactor={1} transform renderOrder={999}>
-                <div className="flex flex-row gap-2">
-                  {/* Delete button */}
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeItem(item.id);
-                    }}
-                    style={{ borderRadius: "999px", padding: 4 }}
-                    className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
-                  >
-                    <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                      <Lineicons icon={Trash3Outlined} size={18} />
-                    </div>
-                  </div>
+            <mesh position={[-0.2, 0, 0]} renderOrder={999}
 
-                  {/* Transform toggle button */}
-                  {item.transforms?.length && (
+            >
+              <Html distanceFactor={1} transform renderOrder={999}
+
+
+              >
+                <div>
+
+                  <span className="bg-brand text-white p-2 rounded shadow">{item.name}</span>
+                  <div className="flex flex-row gap-2 mt-2">
+                    {/* Delete button */}
                     <div
+
+                      onPointerEnter={() => {
+                        setItemState("deleting")
+                      }}
+                      onPointerLeave={() => {
+                        setItemState("default")
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (item.transformIndex != undefined) {
-                          const nextIndex =
-                            item.transformIndex + 1 < item.transforms!.length
-                              ? item.transformIndex + 1
-                              : 0;
-                          const nextTransform = item.transforms![nextIndex];
-                          editItem(item.id, {
-                            transformIndex: nextIndex,
-                            rotation: nextTransform.rotation,
-                            scale: nextTransform.scale,
-                            maxX: nextTransform.maxX,
-                            maxY: nextTransform.maxY,
-                            maxZ: nextTransform.maxZ,
-                            minX: nextTransform.minX,
-                            minY: nextTransform.minY,
-                            minZ: nextTransform.minZ,
-                            snaps: nextTransform.snaps,
-                          });
-                        }
+                        removeItem(item.id);
                       }}
                       style={{ borderRadius: "999px", padding: 4 }}
                       className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                     >
                       <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                        <Lineicons icon={RefreshCircle1ClockwiseBulk} size={18} />
+                        <Lineicons icon={Trash3Outlined} size={18} />
                       </div>
                     </div>
-                  )}
 
-                  {/* Variant toggle button */}
-                  {item.variants?.length && (
+                    {/* Transform toggle button */}
+                    {item.transforms?.length && (
+                      <div
+
+
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.transformIndex != undefined) {
+                            const nextIndex =
+                              item.transformIndex + 1 < item.transforms!.length
+                                ? item.transformIndex + 1
+                                : 0;
+                            const nextTransform = item.transforms![nextIndex];
+                            editItem(item.id, {
+                              transformIndex: nextIndex,
+                              rotation: nextTransform.rotation,
+                              scale: nextTransform.scale,
+                              maxX: nextTransform.maxX,
+                              maxY: nextTransform.maxY,
+                              maxZ: nextTransform.maxZ,
+                              minX: nextTransform.minX,
+                              minY: nextTransform.minY,
+                              minZ: nextTransform.minZ,
+                              snaps: nextTransform.snaps,
+                            });
+                          }
+                        }}
+                        style={{ borderRadius: "999px", padding: 4 }}
+                        className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
+                      >
+                        <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
+                          <Lineicons icon={RefreshCircle1ClockwiseBulk} size={18} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Variant toggle button */}
+                    {item.variants?.length && !item.variantLocked && (
+                      <div
+                        onPointerEnter={() => {
+                          setItemState("changing")
+                        }}
+                        onPointerLeave={() => {
+                          setItemState("default")
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.variant != undefined) {
+                            const nextIndex =
+                              item.variant + 1 < item.variants!.length
+                                ? item.variant + 1
+                                : 0;
+                            editItem(item.id, {
+                              variant: nextIndex,
+                              ...item.variants![nextIndex],
+                            });
+                          }
+                        }}
+                        style={{ borderRadius: "999px", padding: 4 }}
+                        className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
+                      >
+                        <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
+                          <Lineicons icon={RefreshCircle1ClockwiseBulk} size={18} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quotes toggle button */}
                     <div
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (item.variant != undefined) {
-                          const nextIndex =
-                            item.variant + 1 < item.variants!.length
-                              ? item.variant + 1
-                              : 0;
-                          editItem(item.id, {
-                            variant: nextIndex,
-                            ...item.variants![nextIndex],
-                          });
-                        }
+                        editItem(item.id, { showQuotes: !item.showQuotes });
                       }}
                       style={{ borderRadius: "999px", padding: 4 }}
                       className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                     >
                       <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                        <Lineicons icon={RefreshCircle1ClockwiseBulk} size={18} />
+                        <Lineicons icon={SlidersHorizontalSquare2Outlined} size={18} />
                       </div>
-                    </div>
-                  )}
-
-                  {/* Quotes toggle button */}
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      editItem(item.id, { showQuotes: !item.showQuotes });
-                    }}
-                    style={{ borderRadius: "999px", padding: 4 }}
-                    className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
-                  >
-                    <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                      <Lineicons icon={SlidersHorizontalSquare2Outlined} size={18} />
                     </div>
                   </div>
                 </div>
+
+
               </Html>
             </mesh>
           </group>

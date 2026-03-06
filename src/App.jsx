@@ -35,7 +35,7 @@ function App() {
   }, [init])
 
   const { movingObject, setMovingObject, lightingPreset } = useCustomization()
-  const { addItem, editItem, items } = useItems()
+  const { addItem, editItem, items, updateSelectedItems } = useItems()
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
@@ -105,6 +105,7 @@ function App() {
         editItem(item.id, { selected: false });
       }
     })
+    updateSelectedItems();
   }, [items, editItem])
 
   const handlePointerUp = useCallback(() => {

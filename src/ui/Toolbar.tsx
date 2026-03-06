@@ -30,13 +30,19 @@ const Toolbar = () => {
         <div className="fixed left-6 bottom-20  toolbar flex flex-row md:flex-col gap-2 p-0 overflow-x-scroll md:overflow-visible">
             {getAvailableItems().map((item, index) => item.name.includes("Connettore") ? null : (
                 <div key={item.id + "-" + index} className="relative group">
-                    <div key={item.id} draggable="true"
+                    <div key={item.id} draggable={item.variants && item.variantLocked ? false : true}
 
                         onClick={(e) => {
+                            if (item.variants && item.variantLocked) {
+                                return;
+                            }
                             e.preventDefault();
                             addItem(item);
                         }}
                         onDragStart={(e) => {
+                            if (item.variants && item.variantLocked) {
+                                return;
+                            }
                             handleDragStart(e, item);
                         }} style={{
                             touchAction: "none"
@@ -45,7 +51,7 @@ const Toolbar = () => {
                     </div>
 
                     <div className="absolute flex-row items-center text-xs opacity-0 hidden group-hover:flex group-hover:opacity-100 group-hover:pointer-events-auto left-0 pl-12 top-1/2 -translate-y-1/2 transition-opacity whitespace-nowrap">
-                        {item.variants && (
+                        {item.variants && item.variantLocked && (
                             <div className=" flex flex-row gap-1">
                                 {item.variants.map((variant, index) => (
                                     <div key={index} draggable="true"
