@@ -1,15 +1,15 @@
 import * as THREE from 'three'
 
-import { OrbitControls } from '@react-three/drei'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { colliderBoxes, useItems } from './context/ItemsContext'
+import { useFrame, useThree } from '@react-three/fiber'
 
 import { DimensionLine } from './components/DimensionLine'
 import { DimensionsHelper } from './components/DimensionHelper'
 import MovingItem from './components/MovingItem'
+import { OrbitControls } from '@react-three/drei'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
-import { useThree } from '@react-three/fiber'
 
 const DynamicLight = lazy(() => import('./environments/DynamicLight'))
 const NoEnvironment = lazy(() => import('./environments/NoEnvironment'))
@@ -96,6 +96,8 @@ export default function Scene3D() {
         const boxSize = sceneBox.getSize(new THREE.Vector3())
         fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize.x, boxSize.y, boxSize.z, 3))
     }, [sceneBox, movingItemId]);
+
+
     const quoteLines = useMemo(() => {
         const intersectionsFound = [];
         if (items.length === 0) return intersectionsFound;
@@ -184,6 +186,59 @@ export default function Scene3D() {
         return intersectionsFound;
     }, [items, raycaster, sceneObjectsGroup]);
 
+
+
+    useFrame(() => {
+
+
+
+        if (movingItemId) return;
+        if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
+        const center = sceneBox.getCenter(new THREE.Vector3());
+        if (!center) return
+        const controls = controlsRef.current
+        if (!controls) return
+
+
+        const targetZ = fixedCamera.current.z;
+        const epsilon = 0.0001;
+
+        const t = controls.target
+        const c = controls.object.position
+
+        // const newx = t.x - bboxScene.current.getCenter(new THREE.Vector3()).x
+        // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
+
+
+        // let newZ = Math.round(c.z) * 100 / 100;
+        // if (Math.round(fixedCamera.current.z) * 100 / 100 > newZ) {
+        //     newZ = Math.round((c.z + 0.01) * 100) / 100
+        // } else if (Math.round(fixedCamera.current.z) * 100 / 100 < newZ) {
+        //     newZ = Math.round((c.z - 0.01) * 100) / 100
+        // }
+        // c.set(c.x, c.y, newZ)
+        // // c.set(c.x, c.y, c.z)
+        // // consenti il pan solo lungo X
+        // // t.set(c.x / 3 * 2, c.y / 2, t.z)
+        // t.set(c.x, c.y, t.z)
+
+        // console.log(newZ, fixedCamera.current.z)
+        // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
+        // t.set(center.x, center.y, fixedTarget.z)
+
+        const dz = targetZ - c.z;
+        if (Math.abs(dz) < epsilon) {
+            c.z = targetZ;
+        } else {
+            // interpolazione dolce verso targetZ
+            const lerpFactor = 0.1; // 0.05–0.2 a seconda di quanto "veloce" lo vuoi
+            c.z = c.z + dz * lerpFactor;
+        }
+
+        t.set(c.x, c.y, t.z);
+
+        controls.update()
+    })
 
     return (
         <>
