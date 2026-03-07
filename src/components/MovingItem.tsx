@@ -102,7 +102,18 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   }, [box]);
   return (
-    <group>
+    <group
+      onPointerEnter={() => {
+
+        setItemState("hover");
+        document.body.style.cursor = "cell";
+      }}
+      onPointerLeave={() => {
+
+        setItemState("default");
+        document.body.style.cursor = "default";
+      }}
+    >
       <mesh
         ref={ref}
         onPointerDown={(e) => {
@@ -123,16 +134,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
           //   updateSelectedItems(item.id);
           // }
         }}
-        onPointerEnter={() => {
-          setHover(true);
-          setItemState("hover");
-          document.body.style.cursor = "cell";
-        }}
-        onPointerLeave={() => {
-          setHover(false);
-          setItemState("default");
-          document.body.style.cursor = "default";
-        }}
+
       >
         <group>
           <StillItem
@@ -159,7 +161,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
           position={[
             centerOfBBox ? centerOfBBox[0] : item.position[0],
             centerOfBBox ? centerOfBBox[1] : item.position[1],
-            centerOfBBox ? centerOfBBox[2] : item.position[2] + UI.controlsZOffset,
+            centerOfBBox ? centerOfBBox[2] * 2 + UI.controlsZOffset : item.position[2] + UI.controlsZOffset,
           ]}
 
 

@@ -76,7 +76,7 @@ export const UI = {
   /** Pixel threshold to distinguish click from drag */
   clickThreshold: 5,
   /** Billboard offset for item controls */
-  controlsZOffset: 0.5,
+  controlsZOffset: 0.1,
   /** DimensionLine label size */
   dimensionLabelSize: 0.025,
 } as const;
