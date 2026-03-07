@@ -8,94 +8,96 @@ import Effects from './Effects'
 import PerformanceController from '../components/PerformanceController'
 
 const NoEnvironment = () => {
-
     return (
         <>
-            <fog attach="fog" args={['#eeeeee', 10, 50]} />
+            <fog attach="fog" args={['#eeeeee', 14, 70]} />
             <color attach="background" args={['#dddddd']} />
+            {/* Soft key from upper-right: this is the only shadow-casting light. */}
             <directionalLight
-                position={[.1, 50, 0]}
-                intensity={1}
-
+                position={[8, 10, 6]}
+                intensity={4}
+                castShadow
                 shadow-mapSize={[2048, 2048]}
                 shadow-camera-near={0.5}
                 shadow-camera-far={50}
-                shadow-camera-left={-15}
-                shadow-camera-right={15}
-                shadow-camera-top={15}
-                shadow-camera-bottom={-15}
-                shadow-bias={.0000001}
-                shadow-radius={40}
-                shadow-normalBias={0.02}
+                shadow-camera-left={-18}
+                shadow-camera-right={18}
+                shadow-camera-top={18}
+                shadow-camera-bottom={-18}
+                shadow-bias={-0.00005}
+                shadow-radius={5}
+                shadow-normalBias={0.03}
             />
+            {/* Broad frontal fill to avoid very dark self-shadow on objects. */}
             <spotLight
-                position={[15, 15, 0]}
-                angle={Math.PI / 5}
-                penumbra={1}
-                intensity={100}
+                position={[12, 9, 2]}
+                angle={Math.PI / 6}
+                penumbra={0.7}
+                intensity={8}
 
                 // qualità della shadow map
                 shadow-mapSize-width={2048}
                 shadow-mapSize-height={2048}
                 // fondamentale per evitare artefatti
                 shadow-bias={0.0001}
-                shadow-radius={10}
+                shadow-radius={6}
             />
             <directionalLight
-                position={[10, 4, 0]}
-                intensity={.3}
+                position={[-8, 6, 5]}
+                intensity={0.22}
             />
             <directionalLight
-                position={[10, 10, 10]}
-                intensity={3}
-                castShadow
-                shadow-mapSize={[2048, 2048]}
-                shadow-camera-near={0.5}
-                shadow-camera-far={50}
-                shadow-camera-left={-15}
-                shadow-camera-right={15}
-                shadow-camera-top={15}
-                shadow-camera-bottom={-15}
-                shadow-bias={.0000001}
-                shadow-radius={4}
-                shadow-normalBias={0.02}
+                position={[0, 12, -8]}
+                intensity={0.12}
             />
             <directionalLight
-                position={[20, 15, -10]}
-                intensity={.2}
+                position={[-14, 7, -8]}
+                intensity={0.35}
+                color={"#d9e4ff"}
             />
-            <ambientLight intensity={.2} />
+            <hemisphereLight args={['#f3f3f3', '#bebebe', 0.5]} />
+            <ambientLight intensity={0.12} />
             <Suspense fallback={null}>
-                <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={.1} />
+                <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={.14} />
             </Suspense>
-            <Plane name='Parete' rotation={[-Math.PI / 2, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
+            <Plane name='Pavimento' rotation={[-Math.PI / 2, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
 
                 <meshStandardMaterial
-                    color="#aaa"
+                    color="#d4d4d4"
                     roughness={0.9}
                     metalness={0}
-                    emissive={'#dedede'}
+                    emissive={'#ffffff'}
                     emissiveIntensity={0}
 
                 />
             </Plane>
-            <Plane name='Pavimento' rotation={[0, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
+            <Plane name='Parete' rotation={[0, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
 
                 <meshStandardMaterial
-                    color="#dedede"
-                    roughness={0.9}
+                    color="#ffffff"
+                    roughness={0.88}
                     metalness={0}
-                    emissive={'#dedede'}
-                    emissiveIntensity={.2}
+                    emissive={'#ffffff'}
+                    emissiveIntensity={0.05}
 
                 />
             </Plane>
 
-            {/* <EffectComposer multisampling={0}>
-                <N8AO color="black" aoRadius={.5} intensity={.5} distanceFalloff={2} quality='performance' aoSamples={1} />
-            </EffectComposer> */}
+            <EffectComposer multisampling={0} resolutionScale={0.1} >
+                <N8AO
+                    color="black"
+                    aoRadius={0.35}
+                    intensity={0.35}
+                    distanceFalloff={1.8}
+                    halfRes
+                    depthAwareUpsampling={false}
+                    aoSamples={8}
+                    denoiseSamples={1}
+                    denoiseRadius={1}
+                />
+            </EffectComposer>
 
-            <Grid position={[0, 2.5, 0.001]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[Math.PI / 2, 0, 0]} args={[50, 5]} cellSize={0.025} sectionSize={.5} />
+            {/* <Grid position={[0, 2.5, 0.001]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[Math.PI / 2, 0, 0]} args={[50, 5]} cellSize={0.025} sectionSize={.5} /> */}
 
             {/* <Grid position={[0, 0, 2.5]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[0, 0, 0]} args={[5, 5]} cellSize={0.025} sectionSize={.5} /> */}
 
