@@ -52,7 +52,10 @@ const BottomBar = () => {
 
 
 
-            <div className='fixed gap-3 flex flex-row bottom-6 right-6 text-black z-10 w-full md:w-auto'>
+            <div
+                className='fixed gap-2 md:gap-3 flex flex-col md:flex-row bottom-20 md:bottom-6 right-4 md:right-6 text-black z-10 items-end'
+                style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0px)' }}
+            >
 
                 <div className='bg-gray-200 rounded-4xl items-center justify-center flex gap-1 px-1 py-1 shadow-2xl'>
 
@@ -85,7 +88,10 @@ const BottomBar = () => {
 
 
 
-            <div className='fixed gap-3 flex flex-row bottom-6 left-6  text-black z-10 w-full md:w-auto'>
+            <div
+                className='fixed gap-3 flex flex-row bottom-6 left-4 md:left-6 text-black z-10'
+                style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0px)' }}
+            >
                 <div onClick={() => {
                     undo();
                 }} className="items-center justify-center flex toolbar-item p-2 bg-white/50 rounded-full shadow hover:shadow-2xl cursor-pointer aspect-square h-11 overflow-hidden">

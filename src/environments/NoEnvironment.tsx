@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 
-import { AccumulativeShadows, ArcballControls, Box, ContactShadows, Environment, FirstPersonControls, Grid, OrbitControls, Plane, RandomizedLight, Sphere, Stage, Torus, useGLTF } from '@react-three/drei'
+import { AccumulativeShadows, ArcballControls, Box, ContactShadows, Environment, FirstPersonControls, Grid, Line, OrbitControls, Plane, RandomizedLight, Sphere, Stage, Torus, useGLTF } from '@react-three/drei'
 import { EffectComposer, N8AO, Outline } from '@react-three/postprocessing'
 import { Suspense, memo } from 'react'
 
 import Effects from './Effects'
+import { IEnvironmentProps } from '../types/IEnvironment'
 import PerformanceController from '../components/PerformanceController'
 
-const NoEnvironment = () => {
+const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
     return (
         <>
             <fog attach="fog" args={['#eeeeee', 14, 70]} />
@@ -82,7 +83,7 @@ const NoEnvironment = () => {
 
                 />
             </Plane>
-
+            {/* 
             <EffectComposer multisampling={0} resolutionScale={0.1} >
                 <N8AO
                     color="black"
@@ -95,10 +96,12 @@ const NoEnvironment = () => {
                     denoiseSamples={1}
                     denoiseRadius={1}
                 />
-            </EffectComposer>
+            </EffectComposer> */}
 
-            {/* <Grid position={[0, 2.5, 0.001]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[Math.PI / 2, 0, 0]} args={[50, 5]} cellSize={0.025} sectionSize={.5} /> */}
+            <Grid position={[0, 0, 0.001]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={1} cellThickness={0.5} rotation={[Math.PI / 2, 0, 0]} args={[50, 5]} cellSize={0.1} sectionSize={1} />
 
+
+            <Line points={[[bBox?.min.x, bBox?.max.y, 0], [bBox?.min.x + 1, bBox?.max.y, 0]]} color="#79aea3" lineWidth={3} />
             {/* <Grid position={[0, 0, 2.5]} sectionColor="#79aea3" cellColor={"#888888"} sectionThickness={2} rotation={[0, 0, 0]} args={[5, 5]} cellSize={0.025} sectionSize={.5} /> */}
 
         </>

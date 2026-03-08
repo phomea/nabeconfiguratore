@@ -283,7 +283,7 @@ export default function Scene3D() {
         <>
             <Camera />
             <Suspense fallback={null}>
-                {lightingPreset === 'none' && <NoEnvironment />}
+                {lightingPreset === 'none' && <NoEnvironment bBox={sceneBox} />}
                 {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}
                 {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={sceneBox} preset={lightingPreset} />}
                 {lightingPreset !== 'none' && (
@@ -394,6 +394,12 @@ export default function Scene3D() {
                 minZoom={100}
                 target={[2, 0, 0]}
 
+                touches={
+                    {
+                        ONE: THREE.TOUCH.PAN,
+                        TWO: THREE.TOUCH.DOLLY_ROTATE,
+                    }
+                }
                 // enableZoom={cameraType === "perspective" && lightingPreset !== "none"}
                 mouseButtons={
                     cameraType === "perspective" && lightingPreset !== "none"

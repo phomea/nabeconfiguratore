@@ -1,7 +1,8 @@
 // ─── Rendering & DPR ────────────────────────────────────────────
 export const DPR = {
   /** Maximum DPR target (high quality) */
-  max: 5,
+  max: 2,
+  mobileMax: 1.5,
   /** DPR during interaction (low quality for performance) */
   interaction: 0.5,
   /** DPR lerp start value */

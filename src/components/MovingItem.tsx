@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { Billboard, Html } from "@react-three/drei";
 import { COLORS, UI } from "../config/config";
-import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
 import { colliderBoxes, useItems } from "../context/ItemsContext";
@@ -78,6 +78,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
     default:
       break;
   }
+
+  color = movingItemId === item.id ? COLORS.itemState.changing : color;
+
 
 
   // const showMenu = useMemo(() => !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id)) && (item.selected || (item.variants && !item.variantLocked)), [item.selected, item.variants, item.variantLocked, selectedItems, movingItemId]);

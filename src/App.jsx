@@ -12,6 +12,12 @@ import useWindowMessages from './hooks/useWindowMessages'
 
 const Scene3D = lazy(() => import('./Scene3D'))
 
+const getIsMobileLikeDevice = () => {
+  if (typeof window === 'undefined') return false
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false
+  return coarse || window.innerWidth <= 820
+}
+
 function InvalidateOnDprChange({ dpr }) {
   const { invalidate } = useThree()
   const prevDprRef = useRef(dpr)
@@ -49,19 +55,32 @@ function App() {
     e.preventDefault();
   }, []);
 
-  const [dpr, setDpr] = useState(DPR.max)
+  const [isMobileLikeDevice, setIsMobileLikeDevice] = useState(getIsMobileLikeDevice)
+  const maxDpr = isMobileLikeDevice ? Math.min(DPR.mobileMax, 1.75) : DPR.max
+  const noLightingDpr = isMobileLikeDevice ? Math.min(DPR.noLighting, 1.5) : DPR.noLighting
+
+  const [dpr, setDpr] = useState(maxDpr)
+  const effectiveDpr = Math.min(dpr, maxDpr)
   const isInteractingRef = useRef(false)
   const lerpRef = useRef(null)
 
+  useEffect(() => {
+    const onResize = () => {
+      setIsMobileLikeDevice(getIsMobileLikeDevice())
+    }
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   const startInteraction = useCallback(() => {
     isInteractingRef.current = true
-    setDpr(DPR.interaction)
+    setDpr(Math.min(DPR.interaction, maxDpr))
 
     if (lerpRef.current) {
       cancelAnimationFrame(lerpRef.current)
       lerpRef.current = null
     }
-  }, [])
+  }, [maxDpr])
 
   const endInteraction = useCallback(() => {
     isInteractingRef.current = false
@@ -72,7 +91,7 @@ function App() {
     const animate = (t) => {
       const elapsed = t - start
       const alpha = Math.min(elapsed / duration, 1)
-      const current = DPR.lerpStart + (DPR.max - DPR.lerpStart) * alpha
+      const current = DPR.lerpStart + (maxDpr - DPR.lerpStart) * alpha
       setDpr(current)
 
       if (alpha < 1 && !isInteractingRef.current) {
@@ -83,7 +102,7 @@ function App() {
     }
 
     lerpRef.current = requestAnimationFrame(animate)
-  }, [])
+  }, [maxDpr])
 
   useEffect(() => {
     return () => {
@@ -106,7 +125,7 @@ function App() {
       }
     })
     updateSelectedItems();
-  }, [items, editItem])
+  }, [items, editItem, updateSelectedItems])
 
   const handlePointerUp = useCallback(() => {
     if (movingObject) {
@@ -128,14 +147,14 @@ function App() {
         autoClear: false,
         powerPreference: "high-performance",
         alpha: false,
-        antialias: true,
+        antialias: !isMobileLikeDevice,
         stencil: false,
         physicallyCorrectLights: true,
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
         toneMappingExposure: exposure,
       }}
-      dpr={[1, lightingPreset === "none" ? DPR.noLighting : dpr]}
+      dpr={[1, lightingPreset === "none" ? noLightingDpr : effectiveDpr]}
       frameloop='demand'
       shadows={{
         enabled: true,
@@ -145,7 +164,7 @@ function App() {
       onDragOver={handleDragOver}
       onPointerUp={handlePointerUp}
     >
-      <InvalidateOnDprChange dpr={dpr} />
+      <InvalidateOnDprChange dpr={effectiveDpr} />
       <Suspense fallback={null}>
         <Scene3D />
       </Suspense>

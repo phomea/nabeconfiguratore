@@ -27,7 +27,7 @@ const Searchbar = () => {
         <>
             <div className="fixed top-0 right-0 left-0 z-50">
                 <div className="flex items-center justify-center p-4">
-                    <input id="search-input" value={search} onChange={(e) => setSearch(e.target.value)} className="w-90 bg-white/50 text-black rounded-4xl border-2 border-gray-200 focus:border-brand focus:outline-none px-4 py-1" placeholder="[k] Cerca..." />
+                    <input id="search-input" value={search} onChange={(e) => setSearch(e.target.value)} className="w-[min(22.5rem,calc(100vw-2rem))] bg-white/50 text-black rounded-4xl border-2 border-gray-200 focus:border-brand focus:outline-none px-4 py-1" placeholder="[k] Cerca..." />
                 </div>
             </div>
         </>
