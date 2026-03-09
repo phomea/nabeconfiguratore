@@ -7,6 +7,8 @@ import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import PerformanceStatsCollector from './components/PerformanceStatsCollector'
+import { cameraConfig } from './config/camera'
+import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
 import { usePerformanceDebug } from './context/PerformanceDebugContext'
@@ -24,6 +26,55 @@ function InvalidateOnDprChange({ dpr }) {
       invalidate()
     }
   }, [dpr, invalidate])
+
+  return null
+}
+
+function CameraManager() {
+  const { cameraType } = useCameraContext()
+  const set = useThree((s) => s.set)
+  const get = useThree((s) => s.get)
+  const size = useThree((s) => s.size)
+  const prevTypeRef = useRef(cameraType)
+  const initializedRef = useRef(false)
+
+  // Set layers on initial camera
+  useEffect(() => {
+    if (initializedRef.current) return
+    initializedRef.current = true
+    const cam = get().camera
+    cam.layers.enable(0)
+    cam.layers.enable(1)
+    cam.layers.enable(10)
+  }, [get])
+
+  // Switch camera when type changes (skip initial)
+  useEffect(() => {
+    if (prevTypeRef.current === cameraType) return
+    prevTypeRef.current = cameraType
+
+    const aspect = size.width / size.height
+    let newCam
+    if (cameraType === 'orthographic') {
+      const { near, far, zoom, position } = cameraConfig.orthographic
+      newCam = new THREE.OrthographicCamera(
+        size.width / -2, size.width / 2,
+        size.height / 2, size.height / -2,
+        near, far
+      )
+      newCam.zoom = zoom
+      newCam.position.set(...position)
+    } else {
+      const { fov, position } = cameraConfig.perspective
+      newCam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 1000)
+      newCam.position.set(...position)
+    }
+    newCam.layers.enable(0)
+    newCam.layers.enable(1)
+    newCam.layers.enable(10)
+    newCam.updateProjectionMatrix()
+    set({ camera: newCam })
+  }, [cameraType, set, get, size])
 
   return null
 }
@@ -139,6 +190,12 @@ function App() {
 
   return (
     <Canvas
+      camera={{
+        position: cameraConfig.perspective.position,
+        fov: cameraConfig.perspective.fov,
+        near: 0.1,
+        far: 1000,
+      }}
       onPointerMissed={handlePointerMissed}
       onPointerDown={startInteraction}
       onWheel={handleWheel}
@@ -164,6 +221,7 @@ function App() {
       onPointerUp={handlePointerUp}
     >
       <InvalidateOnDprChange dpr={activeCanvasDpr} />
+      <CameraManager />
       <PerformanceStatsCollector />
       <Suspense fallback={null}>
         <Scene3D />

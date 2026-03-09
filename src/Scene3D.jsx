@@ -22,10 +22,9 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
 )
 
 export default function Scene3D() {
-    const { cameraType, Camera } = useCameraContext();
-
     const scene = useThree((state) => state.scene)
     const raycaster = useThree((state) => state.raycaster)
+    const { cameraType } = useCameraContext()
 
     useEffect(() => {
         scene.traverse((obj) => {
@@ -278,7 +277,6 @@ export default function Scene3D() {
 
     return (
         <>
-            <Camera />
             <Suspense fallback={null}>
                 {lightingPreset === 'none' && <NoEnvironment bBox={sceneBox} />}
                 {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}

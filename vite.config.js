@@ -9,8 +9,6 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss()],
   build: {
-    minify: false,
-    sourcemap: true,
     rollupOptions: {
       output: {
         manualChunks: {
