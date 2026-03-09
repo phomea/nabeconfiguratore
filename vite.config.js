@@ -8,8 +8,12 @@ export default defineConfig({
     allowedHosts: "all",
   },
   plugins: [react(), tailwindcss()],
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("development"),
+  },
   build: {
     minify: false,
+    sourcemap: true,
     rollupOptions: {
       output: {
         manualChunks: {
