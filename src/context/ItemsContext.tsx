@@ -50,14 +50,58 @@ type ItemsContextType = {
 
 const ItemsContext = React.createContext<ItemsContextType>({} as ItemsContextType);
 
-const getInitialItems = (): Omit<Item, "id">[] => {
+/** Build the initial scene synchronously so no useEffect / async loop is needed. */
+const buildInitialScene = (): Item[] => {
     const templateIds = ["cubo-scaffale", "mensola-montessoriana"];
-    return templateIds.flatMap(templateId => {
-        return availableItems.filter(i => i.id === templateId).map(item => ({
+    const templates = templateIds.flatMap(templateId =>
+        availableItems.filter(i => i.id === templateId).map(item => ({
             ...item,
             ...item.variants ? item.variants[item.variant ?? 0] : {},
-        }));
-    });
+        }))
+    );
+
+    const items: Item[] = [];
+
+    for (const template of templates) {
+        let position: [number, number, number] = template.position
+            ? [...template.position] as [number, number, number]
+            : [0, 0, 0];
+
+        // Auto-placement: if item has a zoneType, find a matching drop zone
+        // in the items we already built (processed sequentially).
+        if (template.zoneType) {
+            for (const existing of items) {
+                const zone = existing.dropZones?.find(z =>
+                    z.acceptTypes.includes(template.zoneType!)
+                );
+                if (zone) {
+                    position = [
+                        existing.position[0] + zone.offset[0],
+                        existing.position[1] + zone.offset[1],
+                        existing.position[2] + zone.offset[2],
+                    ];
+                    break;
+                }
+            }
+        }
+
+        const newId = createRuntimeId();
+        const pfx = `${newId}-child-`;
+        items.push({
+            ...template,
+            id: newId,
+            position,
+            items: template.items
+                ? template.items.map((c, i) => ({ ...c, id: `${pfx}i-${i}-${Math.random().toString(36).slice(2, 8)}` }))
+                : [],
+            helpers: template.helpers
+                ? template.helpers.map((c, i) => ({ ...c, id: `${pfx}h-${i}-${Math.random().toString(36).slice(2, 8)}` }))
+                : [],
+            dropZones: template.dropZones ? [...template.dropZones] : undefined,
+        });
+    }
+
+    return items;
 }
 
 
@@ -67,7 +111,7 @@ const createRuntimeId = (): string =>
         : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [items, setItems] = React.useState<Item[]>([]);
+    const [items, setItems] = React.useState<Item[]>(buildInitialScene);
     const [selectedItems, setSelectedItems] = React.useState<string[]>([]);
     const [lastEdit, setLastEdit] = React.useState<number>(Date.now());
 
@@ -352,63 +396,12 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLastEdit(prev => prev + 1);
     }, []);
 
-    // Initial scene population — adds items one-by-one, waiting for each item's
-    // drop zones to be registered before adding the next (so zone-placement works).
+    // Unblock safety migration after the first render.
+    // The initial items are built synchronously inside useState,
+    // so the safety migration for that first render must be skipped.
     useEffect(() => {
-        if (!isInitialLoadRef.current) return;
-
-        const templates = getInitialItems();
-        if (templates.length === 0) {
-            isInitialLoadRef.current = false;
-            return;
-        }
-
-        let cancelled = false;
-        let index = 0;
-
-        const addNext = () => {
-            if (cancelled || index >= templates.length) {
-                if (!cancelled) isInitialLoadRef.current = false;
-                return;
-            }
-
-            const prevDropZoneCount = dropZoneBoxes.size;
-            addItem(templates[index]);
-            index++;
-
-            if (index >= templates.length) {
-                // Last item added — done
-                isInitialLoadRef.current = false;
-                return;
-            }
-
-            const nextTemplate = templates[index];
-
-            // If next item needs zone placement, wait for new drop zones to appear
-            if (nextTemplate.zoneType) {
-                let attempts = 0;
-                const poll = () => {
-                    if (cancelled) return;
-                    attempts++;
-                    if (dropZoneBoxes.size > prevDropZoneCount || attempts > 120) {
-                        addNext();
-                    } else {
-                        requestAnimationFrame(poll);
-                    }
-                };
-                requestAnimationFrame(poll);
-            } else {
-                // No zone dependency — still allow one frame for React to commit
-                requestAnimationFrame(() => {
-                    if (!cancelled) addNext();
-                });
-            }
-        };
-
-        addNext();
-
-        return () => { cancelled = true; };
-    }, [addItem]);
+        isInitialLoadRef.current = false;
+    }, []);
 
     const ungroupItems = React.useCallback((parentId: string) => {
         setPrevState(prev => [...prev, itemsRef.current]);
