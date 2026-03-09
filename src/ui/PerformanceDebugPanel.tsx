@@ -1,10 +1,9 @@
-import { useMemo } from 'react'
-
+import type { PerformanceProfile } from '../hooks/usePerformanceProfile'
 import { useCameraContext } from '../context/CameraContext'
 import { useCustomization } from '../context/CustomizationContext'
 import { useItems } from '../context/ItemsContext'
+import { useMemo } from 'react'
 import { usePerformanceDebug } from '../context/PerformanceDebugContext'
-import type { PerformanceProfile } from '../hooks/usePerformanceProfile'
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
@@ -20,10 +19,11 @@ const PerformanceDebugPanel = () => {
         setShadowsOverride,
         setAoOverride,
         clearOverrides,
-        stats,
+        useStatsSnapshot,
         debugPanelOpen,
         setDebugPanelOpen,
     } = usePerformanceDebug()
+    const stats = useStatsSnapshot()
     const { lightingPreset, color } = useCustomization()
     const { cameraType } = useCameraContext()
     const { items } = useItems()

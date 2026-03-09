@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useCallback, useRef, useSyncExternalStore } from 'react'
 
 import useDevice, { type DeviceSnapshot } from '../hooks/useDevice'
 import usePerformanceProfile, { type PerformanceProfile } from '../hooks/usePerformanceProfile'
@@ -30,7 +30,8 @@ type PerformanceDebugContextType = {
     setAoOverride: <K extends keyof PerformanceProfile['ao']>(key: K, value: PerformanceProfile['ao'][K]) => void;
     clearOverrides: () => void;
     stats: RuntimeStats;
-    setStats: React.Dispatch<React.SetStateAction<RuntimeStats>>;
+    setStats: (value: RuntimeStats | ((prev: RuntimeStats) => RuntimeStats)) => void;
+    useStatsSnapshot: () => RuntimeStats;
     debugPanelOpen: boolean;
     setDebugPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -58,7 +59,25 @@ export const PerformanceDebugProvider: React.FC<React.PropsWithChildren> = ({ ch
     const device = useDevice()
     const baseProfile = usePerformanceProfile(device)
     const [overrides, setOverrides] = React.useState<PerformanceOverrides>(emptyOverrides)
-    const [stats, setStats] = React.useState<RuntimeStats>(defaultStats)
+    const statsRef = useRef<RuntimeStats>(defaultStats)
+    const statsListenersRef = useRef(new Set<() => void>())
+
+    const setStats = useCallback((value: RuntimeStats | ((prev: RuntimeStats) => RuntimeStats)) => {
+        const next = typeof value === 'function' ? value(statsRef.current) : value
+        statsRef.current = next
+        statsListenersRef.current.forEach(l => l())
+    }, [])
+
+    const useStatsSnapshot = useCallback(() => {
+        return useSyncExternalStore(
+            (cb) => {
+                statsListenersRef.current.add(cb)
+                return () => { statsListenersRef.current.delete(cb) }
+            },
+            () => statsRef.current
+        )
+    }, [])
+
     const [debugPanelOpen, setDebugPanelOpen] = React.useState(() => {
         if (typeof window === 'undefined') return false
         return window.$_GET?.debug === 'true'
@@ -120,8 +139,9 @@ export const PerformanceDebugProvider: React.FC<React.PropsWithChildren> = ({ ch
         setShadowsOverride,
         setAoOverride,
         clearOverrides,
-        stats,
+        stats: statsRef.current,
         setStats,
+        useStatsSnapshot,
         debugPanelOpen,
         setDebugPanelOpen,
     }), [
@@ -133,8 +153,8 @@ export const PerformanceDebugProvider: React.FC<React.PropsWithChildren> = ({ ch
         setShadowsOverride,
         setAoOverride,
         clearOverrides,
-        stats,
         setStats,
+        useStatsSnapshot,
         debugPanelOpen,
         setDebugPanelOpen,
     ])
