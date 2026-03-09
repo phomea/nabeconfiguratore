@@ -41,6 +41,9 @@ importers:
       three:
         specifier: ^0.182.0
         version: 0.182.0
+      troika-three-text:
+        specifier: ^0.52.4
+        version: 0.52.4(three@0.182.0)
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.1
