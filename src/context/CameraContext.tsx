@@ -28,6 +28,34 @@ function CameraSetup() {
     return null;
 }
 
+const PerspCamera = React.memo(function PerspCamera() {
+    return (
+        <>
+            <PerspectiveCamera
+                makeDefault
+                position={cameraConfig.perspective.position}
+                fov={cameraConfig.perspective.fov}
+            />
+            <CameraSetup />
+        </>
+    );
+});
+
+const OrthoCamera = React.memo(function OrthoCamera() {
+    return (
+        <>
+            <OrthographicCamera
+                makeDefault
+                near={cameraConfig.orthographic.near}
+                far={cameraConfig.orthographic.far}
+                zoom={cameraConfig.orthographic.zoom}
+                position={cameraConfig.orthographic.position}
+            />
+            <CameraSetup />
+        </>
+    );
+});
+
 export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [cameraType, setCameraType] = React.useState<CameraTypes>(cameraConfig.defaultType);
 
@@ -35,33 +63,7 @@ export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCameraType((prevType) => (prevType === "perspective" ? "orthographic" : "perspective"));
     };
 
-    const Camera = React.useMemo(() => {
-        if (cameraType === "perspective") {
-            return () => (
-                <>
-                    <PerspectiveCamera
-                        makeDefault
-                        position={cameraConfig.perspective.position}
-                        fov={cameraConfig.perspective.fov}
-                    />
-                    <CameraSetup />
-                </>
-            );
-        } else {
-            return () => (
-                <>
-                    <OrthographicCamera
-                        makeDefault
-                        near={cameraConfig.orthographic.near}
-                        far={cameraConfig.orthographic.far}
-                        zoom={cameraConfig.orthographic.zoom}
-                        position={cameraConfig.orthographic.position}
-                    />
-                    <CameraSetup />
-                </>
-            );
-        }
-    }, [cameraType]);
+    const Camera = cameraType === "perspective" ? PerspCamera : OrthoCamera;
 
     return (
         <CameraContext.Provider value={{ cameraType, toggleCamera, Camera }}>

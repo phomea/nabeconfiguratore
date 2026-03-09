@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useRef } from 'react'
 
 import { usePerformanceDebug } from '../context/PerformanceDebugContext'
+import { useRef } from 'react'
 
 const SAMPLE_INTERVAL_MS = 300
 
