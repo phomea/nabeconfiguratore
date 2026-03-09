@@ -6,7 +6,7 @@ import { usePerformanceDebug } from '../context/PerformanceDebugContext'
 const SAMPLE_INTERVAL_MS = 300
 
 const PerformanceStatsCollector = () => {
-    const { gl } = useThree()
+    const gl = useThree((s) => s.gl)
     const { setStats } = usePerformanceDebug()
     const sampleRef = useRef({
         start: performance.now(),

@@ -15,7 +15,7 @@ import useWindowMessages from './hooks/useWindowMessages'
 const Scene3D = lazy(() => import('./Scene3D'))
 
 function InvalidateOnDprChange({ dpr }) {
-  const { invalidate } = useThree()
+  const invalidate = useThree((s) => s.invalidate)
   const prevDprRef = useRef(dpr)
 
   useEffect(() => {
