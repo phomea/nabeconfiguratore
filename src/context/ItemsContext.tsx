@@ -93,7 +93,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     movingItemIdRef.current = movingItemId;
 
     useEffect(() => {
-
+        return;
 
 
         if (!availableItems) return;
