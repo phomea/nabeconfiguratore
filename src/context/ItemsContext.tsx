@@ -50,24 +50,14 @@ type ItemsContextType = {
 
 const ItemsContext = React.createContext<ItemsContextType>({} as ItemsContextType);
 
-const getInitialItems = (): Item[] => {
-    const initItems: Item[] = [];
-    initItems.push(...availableItems.filter(i => i.id === "cubo-scaffale").map(item => {
-        return {
+const getInitialItems = (): Omit<Item, "id">[] => {
+    const templateIds = ["cubo-scaffale", "mensola-montessoriana"];
+    return templateIds.flatMap(templateId => {
+        return availableItems.filter(i => i.id === templateId).map(item => ({
             ...item,
             ...item.variants ? item.variants[item.variant ?? 0] : {},
-        }
-    }));
-
-    initItems.push(...availableItems.filter(i => i.id === "mensola-montessoriana").map(item => {
-        return {
-            ...item,
-            ...item.variants ? item.variants[item.variant ?? 0] : {},
-        }
-    }));
-
-    return initItems;
-
+        }));
+    });
 }
 
 
@@ -87,35 +77,13 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
     const isMigratingRef = useRef(false);
+    const isInitialLoadRef = useRef(true);
     const itemsRef = useRef(items);
     itemsRef.current = items;
     const movingItemIdRef = useRef(movingItemId);
     movingItemIdRef.current = movingItemId;
 
-    useEffect(() => {
-        return;
 
-
-        if (!availableItems) return;
-
-        const cubo = availableItems.find(i => i.id === "cubo-scaffale");
-        if (!cubo) return;
-
-        addItem({
-            ...cubo,
-            ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
-        });
-        const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
-
-        if (!mensola) return;
-        setTimeout(() => {
-            addItem({
-                ...mensola,
-                ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
-            });
-        }, 1500);
-
-    }, [availableItems]);
 
 
     const undo = React.useCallback(() => {
@@ -150,6 +118,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Safety migration: keep scene state coherent after config/runtime changes.
     useEffect(() => {
+        if (isInitialLoadRef.current) return;
         if (isMigratingRef.current) {
             isMigratingRef.current = false;
             return;
@@ -382,6 +351,64 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
     }, []);
+
+    // Initial scene population — adds items one-by-one, waiting for each item's
+    // drop zones to be registered before adding the next (so zone-placement works).
+    useEffect(() => {
+        if (!isInitialLoadRef.current) return;
+
+        const templates = getInitialItems();
+        if (templates.length === 0) {
+            isInitialLoadRef.current = false;
+            return;
+        }
+
+        let cancelled = false;
+        let index = 0;
+
+        const addNext = () => {
+            if (cancelled || index >= templates.length) {
+                if (!cancelled) isInitialLoadRef.current = false;
+                return;
+            }
+
+            const prevDropZoneCount = dropZoneBoxes.size;
+            addItem(templates[index]);
+            index++;
+
+            if (index >= templates.length) {
+                // Last item added — done
+                isInitialLoadRef.current = false;
+                return;
+            }
+
+            const nextTemplate = templates[index];
+
+            // If next item needs zone placement, wait for new drop zones to appear
+            if (nextTemplate.zoneType) {
+                let attempts = 0;
+                const poll = () => {
+                    if (cancelled) return;
+                    attempts++;
+                    if (dropZoneBoxes.size > prevDropZoneCount || attempts > 120) {
+                        addNext();
+                    } else {
+                        requestAnimationFrame(poll);
+                    }
+                };
+                requestAnimationFrame(poll);
+            } else {
+                // No zone dependency — still allow one frame for React to commit
+                requestAnimationFrame(() => {
+                    if (!cancelled) addNext();
+                });
+            }
+        };
+
+        addNext();
+
+        return () => { cancelled = true; };
+    }, [addItem]);
 
     const ungroupItems = React.useCallback((parentId: string) => {
         setPrevState(prev => [...prev, itemsRef.current]);
