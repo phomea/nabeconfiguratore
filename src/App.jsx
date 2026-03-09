@@ -6,17 +6,13 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
+import PerformanceStatsCollector from './components/PerformanceStatsCollector'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
+import { usePerformanceDebug } from './context/PerformanceDebugContext'
 import useWindowMessages from './hooks/useWindowMessages'
 
 const Scene3D = lazy(() => import('./Scene3D'))
-
-const getIsMobileLikeDevice = () => {
-  if (typeof window === 'undefined') return false
-  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false
-  return coarse || window.innerWidth <= 820
-}
 
 function InvalidateOnDprChange({ dpr }) {
   const { invalidate } = useThree()
@@ -35,6 +31,7 @@ function InvalidateOnDprChange({ dpr }) {
 
 function App() {
   const { init } = useWindowMessages()
+  const { profile: performanceProfile } = usePerformanceDebug()
 
   useEffect(() => {
     init()
@@ -55,9 +52,8 @@ function App() {
     e.preventDefault();
   }, []);
 
-  const [isMobileLikeDevice, setIsMobileLikeDevice] = useState(getIsMobileLikeDevice)
-  const maxDpr = isMobileLikeDevice ? Math.min(DPR.mobileMax, 1.75) : DPR.max
-  const noLightingDpr = isMobileLikeDevice ? Math.min(DPR.noLighting, 1.5) : DPR.noLighting
+  const maxDpr = performanceProfile.canvas.maxDpr
+  const noLightingDpr = performanceProfile.canvas.noLightingMaxDpr
 
   const [dpr, setDpr] = useState(maxDpr)
   const effectiveDpr = Math.min(dpr, maxDpr)
@@ -65,22 +61,23 @@ function App() {
   const lerpRef = useRef(null)
 
   useEffect(() => {
-    const onResize = () => {
-      setIsMobileLikeDevice(getIsMobileLikeDevice())
-    }
-    window.addEventListener('resize', onResize, { passive: true })
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+    setDpr(() => {
+      if (isInteractingRef.current) {
+        return Math.min(performanceProfile.canvas.interactionDpr, maxDpr)
+      }
+      return maxDpr
+    })
+  }, [maxDpr, performanceProfile.canvas.interactionDpr])
 
   const startInteraction = useCallback(() => {
     isInteractingRef.current = true
-    setDpr(Math.min(DPR.interaction, maxDpr))
+    setDpr(Math.min(performanceProfile.canvas.interactionDpr, maxDpr))
 
     if (lerpRef.current) {
       cancelAnimationFrame(lerpRef.current)
       lerpRef.current = null
     }
-  }, [maxDpr])
+  }, [maxDpr, performanceProfile.canvas.interactionDpr])
 
   const endInteraction = useCallback(() => {
     isInteractingRef.current = false
@@ -91,7 +88,8 @@ function App() {
     const animate = (t) => {
       const elapsed = t - start
       const alpha = Math.min(elapsed / duration, 1)
-      const current = DPR.lerpStart + (maxDpr - DPR.lerpStart) * alpha
+      const fromDpr = performanceProfile.canvas.recoveryStartDpr
+      const current = fromDpr + (maxDpr - fromDpr) * alpha
       setDpr(current)
 
       if (alpha < 1 && !isInteractingRef.current) {
@@ -102,7 +100,7 @@ function App() {
     }
 
     lerpRef.current = requestAnimationFrame(animate)
-  }, [maxDpr])
+  }, [maxDpr, performanceProfile.canvas.recoveryStartDpr])
 
   useEffect(() => {
     return () => {
@@ -137,6 +135,7 @@ function App() {
   const exposure = lightingPreset === "nightlight"
     ? TONE_MAPPING_EXPOSURE.nightlight
     : TONE_MAPPING_EXPOSURE.default;
+  const activeCanvasDpr = lightingPreset === "none" ? noLightingDpr : effectiveDpr
 
   return (
     <Canvas
@@ -147,24 +146,25 @@ function App() {
         autoClear: false,
         powerPreference: "high-performance",
         alpha: false,
-        antialias: !isMobileLikeDevice,
+        antialias: performanceProfile.canvas.antialias,
         stencil: false,
         physicallyCorrectLights: true,
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
         toneMappingExposure: exposure,
       }}
-      dpr={[1, lightingPreset === "none" ? noLightingDpr : effectiveDpr]}
+      dpr={[1, activeCanvasDpr]}
       frameloop='demand'
       shadows={{
         enabled: true,
-        type: THREE.PCFShadowMap
+        type: performanceProfile.canvas.shadowType === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap
       }}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerUp={handlePointerUp}
     >
-      <InvalidateOnDprChange dpr={effectiveDpr} />
+      <InvalidateOnDprChange dpr={activeCanvasDpr} />
+      <PerformanceStatsCollector />
       <Suspense fallback={null}>
         <Scene3D />
       </Suspense>

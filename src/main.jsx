@@ -5,6 +5,7 @@ import { CameraProvider } from './context/CameraContext.js'
 import { ControlsProvider } from './context/ControlsContext.js'
 import { CustomizationProvider } from './context/CustomizationContext.js'
 import { ItemsProvider } from './context/ItemsContext.js'
+import { PerformanceDebugProvider } from './context/PerformanceDebugContext.js'
 import { MatrixProvider } from './context/MatrixContext.js'
 import Searchbar from './ui/Searchbar.js'
 import { StrictMode } from 'react'
@@ -27,13 +28,15 @@ createRoot(document.getElementById('root')).render(
     <ControlsProvider>
       <CameraProvider>
         <ItemsProvider>
-          {/* <App /> */}
-          {/* <MatrixProvider>  */}
-          {/* <App /> */}
+          <PerformanceDebugProvider>
+            {/* <App /> */}
+            {/* <MatrixProvider>  */}
+            {/* <App /> */}
 
 
-          <App />
-          <UiMain />
+            <App />
+            <UiMain />
+          </PerformanceDebugProvider>
 
           {/* <div className='flex flex-1'>
               <div className='flex flex-row flex-1'>

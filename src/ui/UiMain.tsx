@@ -1,48 +1,94 @@
+import { useMemo, useState } from "react";
+
 import BottomBar from "./BottomBar";
 import ItemsBar from "./ItemsBar";
+import PerformanceDebugPanel from "./PerformanceDebugPanel";
 import Searchbar from "./Searchbar";
-import Sidebar from "./Sidebar";
 import Toolbar from "./Toolbar";
+import useDevice from "../hooks/useDevice";
+
+type MobilePanels = {
+    search: boolean;
+    tools: boolean;
+    visuals: boolean;
+    actions: boolean;
+    cart: boolean;
+}
+
+const defaultMobilePanels: MobilePanels = {
+    search: false,
+    tools: true,
+    visuals: true,
+    actions: false,
+    cart: false,
+}
 
 const UiMain = () => {
-
     const embed = window.$_GET['embed'] === 'true';
+    const canShowDebug = import.meta.env.DEV || window.$_GET['debug'] === 'true';
+    const { isMobile } = useDevice()
+    const [mobilePanels, setMobilePanels] = useState<MobilePanels>(defaultMobilePanels)
+
+    const canShowSearch = !embed
+    const canShowToolbar = !embed
+
+    const showSearch = canShowSearch && (!isMobile || mobilePanels.search)
+    const showToolbar = canShowToolbar && (!isMobile || mobilePanels.tools)
+    const showMainControls = !isMobile || mobilePanels.visuals
+    const showEditControls = !isMobile || mobilePanels.actions
+    const showCart = !isMobile || mobilePanels.cart
+
+    const mobileSwitches = useMemo(() => {
+        if (!isMobile) return []
+
+        const entries = [
+            canShowSearch ? { key: 'search' as const, label: 'Cerca' } : null,
+            canShowToolbar ? { key: 'tools' as const, label: 'Tool' } : null,
+            { key: 'visuals' as const, label: 'Vista' },
+            { key: 'actions' as const, label: 'Azioni' },
+            { key: 'cart' as const, label: 'Carrello' },
+        ]
+
+        return entries.filter(Boolean)
+    }, [canShowSearch, canShowToolbar, isMobile])
+
     return (
-
         <>
-            {!embed && <Searchbar />}
+            {isMobile && mobileSwitches.length > 0 && (
+                <div
+                    className="fixed left-4 top-4 z-20 flex max-w-[75vw] flex-wrap gap-2 md:hidden"
+                    style={{ paddingTop: 'max(env(safe-area-inset-top), 0px)' }}
+                >
+                    {mobileSwitches.map((entry) => {
+                        if (!entry) return null
+                        const active = mobilePanels[entry.key]
 
-            {/* <div className="fixed left-0 top-1/2 -translate-y-1/2 flex"> */}
-            {!embed && <Toolbar />}
-            {/* </div> */}
+                        return (
+                            <button
+                                key={entry.key}
+                                type="button"
+                                onClick={() => {
+                                    setMobilePanels((current) => ({
+                                        ...current,
+                                        [entry.key]: !current[entry.key],
+                                    }))
+                                }}
+                                className={`rounded-full border px-3 py-1 text-xs shadow ${active ? 'bg-brand text-white border-brand' : 'bg-white/90 text-black border-gray-200'}`}
+                            >
+                                {entry.label}
+                            </button>
+                        )
+                    })}
+                </div>
+            )}
 
-            <BottomBar />
-
-            <ItemsBar />
+            <Searchbar isVisible={showSearch} />
+            <Toolbar isVisible={showToolbar} />
+            <BottomBar showMainControls={showMainControls} showEditControls={showEditControls} />
+            <ItemsBar isVisible={showCart} />
+            {canShowDebug && <PerformanceDebugPanel />}
         </>
-
-        // <div className='flex flex-1'>
-        //     <div className='flex flex-row flex-1'>
-        //         <div className='flex flex-1'>
-
-        //             <div className='fixed bottom-2 md:top-20 left-4 text-black z-10 w-full md:w-auto'>
-        //                 <Toolbar />
-        //             </div>
-
-
-
-        //             <BottomBar />
-
-
-        //         </div>
-        //         <div className='w-1/4 flex'>
-        //             <Sidebar />
-        //         </div>
-        //     </div>
-        // </div>
     );
-
-
 }
-export default UiMain;
 
+export default UiMain;

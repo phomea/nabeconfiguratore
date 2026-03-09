@@ -1,10 +1,12 @@
 import { useEffect } from "react";
-import { useItems } from "../context/ItemsContext";
 import { useState } from "react";
 
-const Searchbar = () => {
+type SearchbarProps = {
+    isVisible?: boolean;
+}
+
+const Searchbar = ({ isVisible = true }: SearchbarProps) => {
     const [search, setSearch] = useState("");
-    const { getAvailableItems } = useItems();
 
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -23,6 +25,10 @@ const Searchbar = () => {
             window.removeEventListener("keydown", handleKeyDown);
         };
     }, []);
+
+    if (!isVisible) {
+        return null;
+    }
     return (
         <>
             <div className="fixed top-0 right-0 left-0 z-50">

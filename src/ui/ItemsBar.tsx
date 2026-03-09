@@ -1,28 +1,20 @@
 import {
     ArrowDownwardStroke,
-    CameraMovie1Outlined,
-    Cart1Bulk,
     Cart2Stroke,
-    ChevronDownBulk,
     ChevronDownStroke,
-    Layout26Stroke,
-    Link2AngularRightStroke,
     MinusOutlined,
-    MoonHalfRight5Stroke,
     PlusOutlined,
-    Sun1Bulk,
-    Unlink2AngularEftStroke
 } from "@lineiconshq/free-icons";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
-import Lineicons, {
-
-} from "@lineiconshq/react-lineicons"
-import { useCameraContext } from "../context/CameraContext"
-import { useCustomization } from "../context/CustomizationContext"
+import Lineicons from "@lineiconshq/react-lineicons"
 import { useItems } from "../context/ItemsContext";
 
-const ItemsBar = () => {
+type ItemsBarProps = {
+    isVisible?: boolean;
+}
+
+const ItemsBar = ({ isVisible = true }: ItemsBarProps) => {
 
 
     const { items } = useItems();
@@ -73,6 +65,10 @@ const ItemsBar = () => {
         const current = itemsOwned.get(model) || 0;
         itemsOwned.set(model, Math.max(current - 1, 0));
         setItemsOwned(new Map(itemsOwned));
+    }
+
+    if (!isVisible) {
+        return null;
     }
 
     return (

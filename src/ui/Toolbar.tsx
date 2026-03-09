@@ -1,6 +1,10 @@
 import { useItems } from "../context/ItemsContext";
 
-const Toolbar = () => {
+type ToolbarProps = {
+    isVisible?: boolean;
+}
+
+const Toolbar = ({ isVisible = true }: ToolbarProps) => {
 
     const handleDragStart = (e, data) => {
         if (data.variants) {
@@ -21,11 +25,11 @@ const Toolbar = () => {
 
 
 
-    const { addItem } = useItems();
+    const { addItem, getAvailableItems } = useItems();
+    if (!isVisible) {
+        return null;
+    }
 
-
-
-    const { getAvailableItems, groupItems, selectedItems, ungroupItems } = useItems();
     return (
         <div className="fixed left-4 md:left-6 top-1/2 -translate-y-1/2 md:top-auto md:translate-y-0 md:bottom-20 toolbar flex flex-col gap-2 p-0 max-h-[60vh] overflow-y-auto md:overflow-visible">
             {getAvailableItems().map((item, index) => item.name.includes("Connettore") ? null : (
