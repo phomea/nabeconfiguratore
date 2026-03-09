@@ -1,5 +1,4 @@
 
-
 type CameraContextType = {
     cameraType: CameraTypes;
     toggleCamera: () => void;
@@ -10,6 +9,7 @@ import { CameraTypes, cameraConfig } from "../config/camera";
 import { OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
 
 import React from "react";
+import { useThree } from "@react-three/fiber";
 
 export const CameraContext = React.createContext<CameraContextType>({
     cameraType: cameraConfig.defaultType,
@@ -17,6 +17,16 @@ export const CameraContext = React.createContext<CameraContextType>({
     Camera: () => null
 });
 
+function CameraSetup() {
+    const camera = useThree((s) => s.camera);
+    React.useEffect(() => {
+        if (!camera) return;
+        camera.layers.enable(0);
+        camera.layers.enable(1);
+        camera.layers.enable(10);
+    }, [camera]);
+    return null;
+}
 
 export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [cameraType, setCameraType] = React.useState<CameraTypes>(cameraConfig.defaultType);
@@ -28,21 +38,27 @@ export const CameraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const Camera = React.useMemo(() => {
         if (cameraType === "perspective") {
             return () => (
-                <PerspectiveCamera
-                    makeDefault
-                    position={cameraConfig.perspective.position}
-                    fov={cameraConfig.perspective.fov}
-                />
+                <>
+                    <PerspectiveCamera
+                        makeDefault
+                        position={cameraConfig.perspective.position}
+                        fov={cameraConfig.perspective.fov}
+                    />
+                    <CameraSetup />
+                </>
             );
         } else {
             return () => (
-                <OrthographicCamera
-                    makeDefault
-                    near={cameraConfig.orthographic.near}
-                    far={cameraConfig.orthographic.far}
-                    zoom={cameraConfig.orthographic.zoom}          // puoi aumentare/diminuire per avere lo stesso “ingrandimento”
-                    position={cameraConfig.orthographic.position}  // frontale rispetto alla scena (0,0,0)
-                />
+                <>
+                    <OrthographicCamera
+                        makeDefault
+                        near={cameraConfig.orthographic.near}
+                        far={cameraConfig.orthographic.far}
+                        zoom={cameraConfig.orthographic.zoom}
+                        position={cameraConfig.orthographic.position}
+                    />
+                    <CameraSetup />
+                </>
             );
         }
     }, [cameraType]);

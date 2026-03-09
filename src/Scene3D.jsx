@@ -24,18 +24,15 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
 export default function Scene3D() {
     const { cameraType, Camera } = useCameraContext();
 
-    const { scene, camera, raycaster } = useThree()
+    const scene = useThree((state) => state.scene)
+    const raycaster = useThree((state) => state.raycaster)
 
     useEffect(() => {
         scene.traverse((obj) => {
             obj.layers.enable(0)
             obj.layers.disable(1) // così siamo sicuri che non finisce nel layer 1
         })
-        camera.layers.enable(0)
-        camera.layers.enable(1) // la camera deve vedere entrambi i layer
-
-        camera.layers.enable(10) // abilitiamo anche il layer 10, per vedere gli helper
-    }, [scene, camera])
+    }, [scene])
     const { lightingPreset } = useCustomization();
     const { items, movingItemId } = useItems();
     const sceneObjectsGroupRef = useRef();
