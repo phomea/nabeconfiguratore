@@ -392,6 +392,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
   // snapToHelper: skip only when THIS item is being dragged
+  const lastSnapKeyRef = useRef<string | null>(null);
   useFrame(() => {
     if (!item.behaviors || movingItemId === item.id || isViewOnly(lightingPreset)) return;
     for (const behavior of item.behaviors) {
@@ -400,15 +401,16 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
       if (result && result.id) {
         const box = helpersBoxes.get(result.id);
         if (box && (item.position[0] !== box.min.x || item.position[1] !== box.min.y || item.position[2] !== box.min.z)) {
-          editItem(item.id, {
-            position: [box.min.x, box.min.y, box.min.z]
-          });
+          const snapKey = `${result.id}:${box.min.x},${box.min.y},${box.min.z}`;
+          if (lastSnapKeyRef.current !== snapKey) {
+            lastSnapKeyRef.current = snapKey;
+            editItem(item.id, {
+              position: [box.min.x, box.min.y, box.min.z]
+            });
+          }
         }
       }
     }
-
-
-
   });
 
   return (

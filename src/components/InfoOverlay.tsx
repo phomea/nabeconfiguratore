@@ -1,6 +1,7 @@
 import { Billboard, Html, Line } from '@react-three/drei'
-import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
+
+import { useFrame } from '@react-three/fiber'
 
 type InfoOverlayProps = {
     target: [number, number, number],
@@ -9,8 +10,6 @@ type InfoOverlayProps = {
     children?: any
 }
 const InfoOverlay = ({ target, text = "", open: openProp = false, children }: InfoOverlayProps) => {
-    const { camera } = useThree()
-
     const [scale, setScale] = useState(1);
     const [open, setOpen] = useState(openProp);
 
@@ -18,7 +17,7 @@ const InfoOverlay = ({ target, text = "", open: openProp = false, children }: In
         setOpen(openProp);
     }, [openProp]);
 
-    useFrame(() => {
+    useFrame(({ camera }) => {
         if (!open) return;
         const distance = camera.position.distanceTo({
             x: target[0],

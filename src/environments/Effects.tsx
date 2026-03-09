@@ -2,7 +2,6 @@ import * as THREE from "three"
 
 import { Bloom, BrightnessContrast, ChromaticAberration, DepthOfField, DotScreen, EffectComposer, HueSaturation, LensFlare, N8AO, SMAA, Scanline, Sepia, ToneMapping, Vignette } from "@react-three/postprocessing"
 import { useEffect, useRef, useState } from "react"
-import { useFrame, useThree } from "@react-three/fiber"
 
 import { BlendFunction } from "postprocessing"
 import { Circle } from "@react-three/drei"
@@ -10,6 +9,7 @@ import { ContactShadows } from "@react-three/drei"
 import { Mesh } from "three"
 import { forwardRef } from "react"
 import { useCustomization } from "../context/CustomizationContext"
+import { useFrame } from "@react-three/fiber"
 import { useItems } from "../context/ItemsContext"
 import { useMemo } from "react"
 
@@ -135,12 +135,10 @@ const Sun = forwardRef(function Sun(props, forwardRef) {
 
 const Effects = () => {
     const { movingObject, lightingPreset } = useCustomization()
-    const { camera, gl, size, scene } = useThree()
-    // const [composer] = useState(() => new EffectComposer(gl))
     const { lastEdit } = useItems()
     const composer = useRef<EffectComposer>(null);
 
-    useFrame(() => {
+    useFrame(({ camera }) => {
         if (composer.current) {
             // disabilita il layer 11 per il pass AO
             camera.layers.disable(11)

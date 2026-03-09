@@ -37,12 +37,12 @@ const worldToMatrixIndex = (x: number, y: number) => {
   const idxX = cellX + HALF_CELLS_X;
   const idxY = cellY + HALF_CELLS_Y;
 
-//   console.log(
-//     "[worldToMatrixIndex]",
-//     { x, y, cellX, cellY, idxX, idxY },
-//     "bounds:",
-//     { MATRIX_SIZE_X, MATRIX_SIZE_Y }
-//   );
+  //   console.log(
+  //     "[worldToMatrixIndex]",
+  //     { x, y, cellX, cellY, idxX, idxY },
+  //     "bounds:",
+  //     { MATRIX_SIZE_X, MATRIX_SIZE_Y }
+  //   );
 
   return { idxX, idxY };
 };
@@ -54,7 +54,7 @@ export const MatrixProvider: React.FC<React.PropsWithChildren> = ({
     createEmptyMatrix(MATRIX_SIZE_X, MATRIX_SIZE_Y)
   );
 
-  const fillMatrix = (x: number, y: number) => {
+  const fillMatrix = React.useCallback((x: number, y: number) => {
     setCurrentMatrix((prev) => {
       const { idxX, idxY } = worldToMatrixIndex(x, y);
 
@@ -80,10 +80,10 @@ export const MatrixProvider: React.FC<React.PropsWithChildren> = ({
 
       return newMatrix;
     });
-  };
+  }, []);
 
 
-  const getElementOnMatrix = (x: number, y: number): boolean | null => {
+  const getElementOnMatrix = React.useCallback((x: number, y: number): boolean | null => {
     const { idxX, idxY } = worldToMatrixIndex(x, y);
 
     if (
@@ -97,14 +97,14 @@ export const MatrixProvider: React.FC<React.PropsWithChildren> = ({
     }
 
     return currentMatrix[idxX][idxY];
-  }
+  }, [currentMatrix]);
 
-  const contextValue: MatrixContextType = {
+  const contextValue = React.useMemo<MatrixContextType>(() => ({
     currentMatrix,
     setCurrentMatrix,
     fillMatrix,
     getElementOnMatrix
-  };
+  }), [currentMatrix, fillMatrix, getElementOnMatrix]);
 
   return (
     <MatrixContext.Provider value={contextValue}>

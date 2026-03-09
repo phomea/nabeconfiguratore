@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 
 type ControlsContextType = {
     modifier: "none" | "shift" | "ctrl" | "alt";
@@ -34,8 +34,10 @@ export const ControlsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         };
     }, []);
 
+    const value = useMemo(() => ({ modifier, setModifier }), [modifier]);
+
     return (
-        <ControlsContext.Provider value={{ modifier, setModifier }}>
+        <ControlsContext.Provider value={value}>
             {children}
         </ControlsContext.Provider>
     );

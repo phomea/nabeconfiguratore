@@ -98,7 +98,7 @@ const Nightlight = ({ bBox }: IEnvironmentProps) => {
     const { scene: omino } = useGLTF('/assets/omino.glb')
 
 
-    const { scene } = useThree();
+    const scene = useThree((s) => s.scene);
     useEffect(() => {
         omino.traverse((child) => {
             if (child.isMesh) {

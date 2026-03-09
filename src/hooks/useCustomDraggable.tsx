@@ -23,7 +23,9 @@ type UseCustomDraggableProps = {
 };
 
 export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, item }: UseCustomDraggableProps) => {
-    const { camera, gl, controls } = useThree();
+    const camera = useThree((s) => s.camera);
+    const gl = useThree((s) => s.gl);
+    const controls = useThree((s) => s.controls);
     const { editItem, setMovingItemId, getItemType, items, setHoveredDropZoneKey } = useItems();
     const { lightingPreset } = useCustomization();
     const isDragging = useRef(false);

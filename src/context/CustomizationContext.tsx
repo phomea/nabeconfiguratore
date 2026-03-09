@@ -38,7 +38,7 @@ export const CustomizationProvider: React.FC<React.PropsWithChildren<{}>> = ({ c
     const [movingObject, setMovingObject] = React.useState<string | null>(null);
 
 
-    const contextValue: CustomizationContextType = {
+    const contextValue = React.useMemo<CustomizationContextType>(() => ({
         selectedLibrary,
         setSelectedLibrary,
         lightingPreset,
@@ -49,7 +49,7 @@ export const CustomizationProvider: React.FC<React.PropsWithChildren<{}>> = ({ c
         setColor,
         movingObject,
         setMovingObject,
-    };
+    }), [selectedLibrary, lightingPreset, showQuotes, color, movingObject]);
 
     return (
         <CustomizationContext.Provider value={contextValue}>

@@ -87,6 +87,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
     const isMigratingRef = useRef(false);
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
+    const movingItemIdRef = useRef(movingItemId);
+    movingItemIdRef.current = movingItemId;
 
     useEffect(() => {
 
@@ -244,20 +248,20 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
     }, []);
 
-    const removeItem = (id: string) => {
+    const removeItem = React.useCallback((id: string) => {
         claimedZoneKeys.clear();
         const occupiedZoneKeys = [...zoneOccupants.entries()]
             .filter(([, occupantId]) => occupantId === id)
             .map(([zoneKey]) => zoneKey);
         occupiedZoneKeys.forEach((zoneKey) => zoneOccupants.delete(zoneKey));
         colliderBoxes.delete(id);
-        setPrevState(prev => [...prev, items]);
+        setPrevState(prev => [...prev, itemsRef.current]);
         setItems(prevItems => prevItems.filter(item => item.id !== id));
         setSelectedItems(prevSelected => prevSelected.filter(selectedId => selectedId !== id));
         setLastEdit(prev => prev + 1);
-    };
+    }, []);
 
-    const editItem = (id: string, updatedFields: Partial<Item>, update = true) => {
+    const editItem = React.useCallback((id: string, updatedFields: Partial<Item>, update = true) => {
         // setPrevState(prev => [...prev, items]);
 
         setItems(prevItems => {
@@ -279,7 +283,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                         const queue = [id];
                         while (queue.length > 0) {
                             const pid = queue.shift()!;
-                            for (const childId of findItemsInDropZones(pid, [id, movingItemId || ""])) {
+                            for (const childId of findItemsInDropZones(pid, [id, movingItemIdRef.current || ""])) {
                                 if (!descendants.has(childId)) {
                                     descendants.add(childId);
                                     queue.push(childId);
@@ -330,15 +334,15 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (update) {
             setLastEdit(prev => prev + 1);
         }
-    }
+    }, []);
 
-    const addItem = (item: Omit<Item, "id">) => {
+    const addItem = React.useCallback((item: Omit<Item, "id">) => {
         let position = item.position || [0, 0, 0];
         let placedZoneKey: string | null = null;
 
         // Auto-placement: if item has a zoneType, find the rightmost available zone
         if (item.zoneType) {
-            const zones = findAvailableZones(item.zoneType, items);
+            const zones = findAvailableZones(item.zoneType, itemsRef.current);
             if (zones.length > 0) {
                 position = zones[0].worldPosition;
                 placedZoneKey = zones[0].zoneKey;
@@ -374,14 +378,14 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             zoneOccupants.set(placedZoneKey, newItem.id!);
         }
 
-        setPrevState(prev => [...prev, items]);
+        setPrevState(prev => [...prev, itemsRef.current]);
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
-    };
+    }, []);
 
-    const ungroupItems = (parentId: string) => {
-        setPrevState(prev => [...prev, items]);
-        const parent = items.find(item => item.id === parentId);
+    const ungroupItems = React.useCallback((parentId: string) => {
+        setPrevState(prev => [...prev, itemsRef.current]);
+        const parent = itemsRef.current.find(item => item.id === parentId);
         if (!parent || !parent.items) return;
         const childItems = parent.items.map(child => ({
             ...child,
@@ -392,12 +396,12 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             { ...parent, items: [] },
             ...childItems
         ]);
-    };
+    }, []);
 
-    const groupItems = (parentId: string, childItems: string[]) => {
-        setPrevState(prev => [...prev, items]);
-        const childrens = items.filter(item => childItems.some(childId => childId === item.id));
-        const parent = items.find(item => item.id === parentId);
+    const groupItems = React.useCallback((parentId: string, childItems: string[]) => {
+        setPrevState(prev => [...prev, itemsRef.current]);
+        const childrens = itemsRef.current.filter(item => childItems.some(childId => childId === item.id));
+        const parent = itemsRef.current.find(item => item.id === parentId);
         if (!parent) return;
 
         const updatedParent = {
@@ -419,9 +423,9 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 .map(item => item.id === parentId ? updatedParent : item)
                 .filter(item => !childItems.includes(item.id))
         );
-    };
+    }, []);
 
-    const updateSelectedItems = (id?: string) => {
+    const updateSelectedItems = React.useCallback((id?: string) => {
         if (!id) {
             setItems((prevItems) => {
                 setSelectedItems(prevItems.filter(item => item.selected).map(item => item.id));
@@ -438,20 +442,33 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setSelectedItems(targetSelected ? [id] : []);
             return nextItems;
         });
-    };
+    }, []);
 
-    const updateItems = () => {
+    const updateItems = React.useCallback(() => {
         setItems(prevItems => [...prevItems]);
-    };
+    }, []);
 
-    const getItemType = (id: string | null) => {
+    const getItemType = React.useCallback((id: string | null) => {
         if (!id) return null;
-        const item = items.find(item => item.id === id);
+        const item = itemsRef.current.find(item => item.id === id);
         return item ? item.model : null;
-    }
+    }, []);
+
+    const contextValue = React.useMemo(() => ({
+        items, setItems, addItem, editItem,
+        getAvailableItems: () => availableItems,
+        selectedItems, setSelectedItems, updateSelectedItems,
+        groupItems, ungroupItems, removeItem, updateItems,
+        lastEdit, setLastEdit,
+        movingItemId, setMovingItemId,
+        hoveredDropZoneKey, setHoveredDropZoneKey,
+        prevState, undo, getItemType
+    }), [items, selectedItems, lastEdit, movingItemId, hoveredDropZoneKey, prevState,
+        addItem, editItem, updateSelectedItems, groupItems, ungroupItems,
+        removeItem, updateItems, undo, getItemType]);
 
     return (
-        <ItemsContext.Provider value={{ items, setItems, addItem, editItem, getAvailableItems: () => availableItems, selectedItems, setSelectedItems, updateSelectedItems, groupItems, ungroupItems, removeItem, updateItems, lastEdit, setLastEdit, movingItemId, setMovingItemId, hoveredDropZoneKey, setHoveredDropZoneKey, prevState, undo, getItemType }}>
+        <ItemsContext.Provider value={contextValue}>
             {children}
         </ItemsContext.Provider>
     );

@@ -24,6 +24,7 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
 export default function Scene3D() {
     const scene = useThree((state) => state.scene)
     const raycaster = useThree((state) => state.raycaster)
+    const set = useThree((state) => state.set)
     const { cameraType } = useCameraContext()
 
     useEffect(() => {
@@ -105,6 +106,9 @@ export default function Scene3D() {
         controlsRef.current = node
         if (!node) return
 
+        // Register controls on R3F store so drag handlers can access them
+        set({ controls: node })
+
         const handleControlStart = () => {
             shouldAutoFitRef.current = false
         }
@@ -113,7 +117,7 @@ export default function Scene3D() {
         controlsCleanupRef.current = () => {
             node.removeEventListener("start", handleControlStart)
         }
-    }, [])
+    }, [set])
 
     useEffect(() => {
         return () => {
@@ -373,7 +377,6 @@ export default function Scene3D() {
             <OrbitControls
                 ref={setControlsRef}
                 // enabled={!movingObject}
-                makeDefault
                 enableDamping
                 dampingFactor={1}
                 zoomSpeed={0.5}
