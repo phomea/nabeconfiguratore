@@ -2,18 +2,17 @@
 export const MODEL_BASE_PATH = "/assets/models/libreria";
 
 export const PROP_MODELS = [
-  "props/cuscino",
-  "props/peluche-foca",
-  "props/peluche-ornitorinco",
-  "props/peluche-palla",
-  "props/poltrona",
-  "props/sgabello-v2",
-  "props/tv",
+  // "props/cuscino",
+  // "props/peluche-foca",
+  // "props/peluche-ornitorinco",
+  // "props/peluche-palla",
+  // "props/poltrona",
+  // "props/sgabello-v2",
+  // "props/tv",
 ] as const;
 
 export const EXTRA_MODELS = [
-  "omino",
-  "models/piante",
+  // "omino", "models/piante"
 ] as const;
 
 // ─── Texture Paths ──────────────────────────────────────────────

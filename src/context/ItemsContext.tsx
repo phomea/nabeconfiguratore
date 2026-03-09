@@ -4,13 +4,13 @@ import { COLLISION, DROP_ZONE } from "../config/config";
 import { DropZone, Item } from "../types/Item";
 import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
 import { invalidate, useLoader } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
-import { useEffect } from "react";
 
 export type { Item } from "../types/Item";
 
@@ -86,6 +86,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [movingItemId, setMovingItemId] = React.useState<string | null>(null);
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
+    const isMigratingRef = useRef(false);
 
     useEffect(() => {
 
@@ -102,7 +103,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
 
-        invalidate();
         if (!mensola) return;
         setTimeout(() => {
             addItem({
@@ -110,7 +110,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
             });
         }, 1500);
-        invalidate();
 
     }, [availableItems]);
 
@@ -147,6 +146,11 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Safety migration: keep scene state coherent after config/runtime changes.
     useEffect(() => {
+        if (isMigratingRef.current) {
+            isMigratingRef.current = false;
+            return;
+        }
+
         const seen = new Set<string>();
         let changed = false;
         const remap = new Map<string, string>();
@@ -199,6 +203,8 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
 
         if (!changed) return;
+
+        isMigratingRef.current = true;
 
         claimedZoneKeys.clear();
         zoneOccupants.clear();

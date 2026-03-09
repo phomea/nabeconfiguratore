@@ -1,10 +1,6 @@
 import * as THREE from "three";
 
-import ItemProp from "../components/ItemProp";
-import ItemPropGroup from "../components/ItemPropGroup";
-import Piante from "../models/libreria/Piante";
 import { Plane } from "@react-three/drei";
-import { Suspense } from "react";
 import { useCustomization } from "../context/CustomizationContext";
 import { useTexture } from "@react-three/drei";
 
@@ -57,15 +53,13 @@ const RoomStandard = ({ bBox }) => {
 
     return <>
 
-        {lightingPreset !== "studio" && (
+        {/* {lightingPreset !== "studio" && (
 
 
             <Suspense fallback={null}>
                 <>
                     <group position={[sceneBox.min.x + .2, 0, -0.3]} rotation={[0, 0.4, 0]}>
-                        {/* <mesh layers={[11]} scale={.17}>
-                            <primitive object={omino} position={[0, 0, 0]} />
-                        </mesh> */}
+                         
                         <group position={[0.1, 0.2, 1.4]} rotation={[0, -0.5, 0]}>
                             <ItemProp model="sgabello-v2" item={{ id: "sgabello-v2" }} scale={.4} />
                         </group>
@@ -84,13 +78,6 @@ const RoomStandard = ({ bBox }) => {
                         <meshStandardMaterial color="#ffffff" transparent opacity={1} wireframe />
                     </mesh>
 
-                    {/* 
-                    <group position={[-.2, .73, 0.15]} rotation={[0, -1, 0]}>
-                        <ItemProp model="peluche-foca" item={{ id: "peluche-foca" }} scale={.1} />
-                    </group>
-                    <group position={[-.25, .515, 0.15]} rotation={[0, -1.5, 0]}>
-                        <ItemProp model="peluche-palla" item={{ id: "peluche-palla" }} position={[bBox.min.x - .5, 1, 2]} scale={.1} />
-                    </group> */}
                     <group position={[-0.9, 0, 0]}>
 
                         <group position={[bBox.max.x - .5, .075, .2]} rotation={[0, -2, 0]}>
@@ -118,25 +105,10 @@ const RoomStandard = ({ bBox }) => {
 
                         </group>
                     </group>
-
-
-
-
-
-
-
-                    {/*
-                                <group position={[bBox.max.x + 0.5, 0, 0]}>
-                                    <Piante position={[-.35, 0, 0.1]} rotation={[0, -Math.PI / 2, 0]} scale={1} plant={0} />
-                                    <Piante position={[-.1, 0, .15]} scale={.8} plant={4} />
-            
-                                    <Piante position={[-0.3, 0, .3]} scale={.5} plant={5} />
-                                    <Piante position={[-0.2, 0, .25]} scale={.3} plant={2} />
-                                </group> */}
                 </>
 
             </Suspense>
-        )}
+        )} */}
         {lightingPreset === "studio" ? (
             <group>
                 <Plane rotation={[0, 0, 0]} position={sceneBox.getCenter(new THREE.Vector3()).setZ(0)} args={[20, 20]} receiveShadow>
