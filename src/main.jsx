@@ -5,8 +5,9 @@ import { CameraProvider } from './context/CameraContext.js'
 import { ControlsProvider } from './context/ControlsContext.js'
 import { CustomizationProvider } from './context/CustomizationContext.js'
 import { ItemsProvider } from './context/ItemsContext.js'
-import { PerformanceDebugProvider } from './context/PerformanceDebugContext.js'
 import { MatrixProvider } from './context/MatrixContext.js'
+import { PerformanceDebugProvider } from './context/PerformanceDebugContext.js'
+import { PreloadContext } from './context/PreloadContext.js'
 import Searchbar from './ui/Searchbar.js'
 import { StrictMode } from 'react'
 import UiMain from './ui/UiMain.js'
@@ -22,23 +23,27 @@ document.location.search.replace(/\??(?:([^=]+)=([^&]*)&?)/g, function () {
   window.$_GET[decode(arguments[1])] = decode(arguments[2]);
 });
 
+
+
+
 createRoot(document.getElementById('root')).render(
   // <StrictMode>
-  <CustomizationProvider>
-    <ControlsProvider>
-      <CameraProvider>
-        <ItemsProvider>
-          <PerformanceDebugProvider>
-            {/* <App /> */}
-            {/* <MatrixProvider>  */}
-            {/* <App /> */}
+  <PreloadContext>
+    <CustomizationProvider>
+      <ControlsProvider>
+        <CameraProvider>
+          <ItemsProvider>
+            <PerformanceDebugProvider>
+              {/* <App /> */}
+              {/* <MatrixProvider>  */}
+              {/* <App /> */}
 
 
-            <App />
-            <UiMain />
-          </PerformanceDebugProvider>
+              <App />
+              <UiMain />
+            </PerformanceDebugProvider>
 
-          {/* <div className='flex flex-1'>
+            {/* <div className='flex flex-1'>
               <div className='flex flex-row flex-1'>
                 <div className='flex flex-1'>
 
@@ -57,10 +62,11 @@ createRoot(document.getElementById('root')).render(
                 </div>
               </div>
             </div> */}
-          {/* </MatrixProvider> */}
-        </ItemsProvider>
-      </CameraProvider>
-    </ControlsProvider>
-  </CustomizationProvider>
+            {/* </MatrixProvider> */}
+          </ItemsProvider>
+        </CameraProvider>
+      </ControlsProvider>
+    </CustomizationProvider>
+  </PreloadContext>
   // </StrictMode>
 )

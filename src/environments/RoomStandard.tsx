@@ -10,9 +10,9 @@ const RoomStandard = ({ bBox }) => {
 
     const { lightingPreset } = useCustomization();
     const wallTexture = useTexture({
-        map: '/assets/textures/wall/beige_wall_001_diff_4k.jpg',
-        displacement: '/assets/textures/wall/beige_wall_001_disp_4k.png',
-        roughness: '/assets/textures/wall/beige_wall_001_rough_4k.jpg'
+        map: '/assets/textures/wall/beige_wall_001_diff_4k.webp',
+        displacement: '/assets/textures/wall/beige_wall_001_disp_4k.webp',
+        roughness: '/assets/textures/wall/beige_wall_001_rough_4k.webp'
     });
     const repeatX = 128;
     const repeatY = 16;
@@ -28,9 +28,9 @@ const RoomStandard = ({ bBox }) => {
 
 
     const woodFloorTexture = useTexture({
-        map: '/assets/textures/floor/wood_floor_diff_4k.jpg',
-        bumpMap: '/assets/textures/floor/wood_floor_disp_4k.png',
-        roughness: '/assets/textures/floor/wood_floor_rough_4k.jpg',
+        map: '/assets/textures/floor/wood_floor_diff_4k.webp',
+        bumpMap: '/assets/textures/floor/wood_floor_disp_4k.webp',
+        roughness: '/assets/textures/floor/wood_floor_rough_4k.webp',
 
         // roughnessMap: '/assets/textures/floor/wood_floor_rough_4k.exr'
     });

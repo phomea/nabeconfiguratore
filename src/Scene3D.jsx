@@ -140,8 +140,6 @@ export default function Scene3D() {
 
             raycaster.set(from, new THREE.Vector3(0, -1, 0));
 
-
-
             let checkFloor = true;
             colliderBoxes.forEach((box, key) => {
                 if (fromBox.intersectsBox(box)) return; // se il box interseca il box di partenza, lo saltiamo (es. mensole dentro un armadio)

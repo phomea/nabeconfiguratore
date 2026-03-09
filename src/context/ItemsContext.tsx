@@ -2,10 +2,10 @@ import * as THREE from "three";
 
 import { COLLISION, DROP_ZONE } from "../config/config";
 import { DropZone, Item } from "../types/Item";
-import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
+import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PRELOAD_MODELS, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
 import { invalidate, useLoader } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF, useProgress, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
@@ -52,6 +52,7 @@ const ItemsContext = React.createContext<ItemsContextType>({} as ItemsContextTyp
 
 /** Build the initial scene synchronously so no useEffect / async loop is needed. */
 const buildInitialScene = (): Item[] => {
+    return [];
     const templateIds = ["cubo-scaffale", "mensola-montessoriana"];
     const templates = templateIds.flatMap(templateId =>
         availableItems.filter(i => i.id === templateId).map(item => ({
@@ -105,6 +106,7 @@ const buildInitialScene = (): Item[] => {
 }
 
 
+
 const createRuntimeId = (): string =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
@@ -115,6 +117,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [selectedItems, setSelectedItems] = React.useState<string[]>([]);
     const [lastEdit, setLastEdit] = React.useState<number>(Date.now());
 
+    // const { active, loaded, total } = useProgress()
 
 
     const [movingItemId, setMovingItemId] = React.useState<string | null>(null);
@@ -128,6 +131,33 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     movingItemIdRef.current = movingItemId;
 
 
+
+
+
+    useEffect(() => {
+
+
+
+        if (!availableItems) return;
+
+        const cubo = availableItems.find(i => i.id === "cubo-scaffale");
+        if (!cubo) return;
+
+        addItem({
+            ...cubo,
+            ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
+        });
+        const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
+
+        if (!mensola) return;
+        setTimeout(() => {
+            addItem({
+                ...mensola,
+                ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
+            });
+        }, 1500);
+
+    }, [availableItems]);
 
 
     const undo = React.useCallback(() => {
@@ -239,27 +269,32 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, [items]);
 
     // Preload assets (models, textures, fonts)
-    useEffect(() => {
-        // Library item models
-        availableItems.forEach(item => {
-            useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
-        });
+    // useEffect(() => {
+    //     // Library item models
+    //     availableItems.forEach(item => {
+    //         useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
+    //     });
 
-        // Prop & extra models
-        PROP_MODELS.forEach(m => useGLTF.preload(`/assets/models/${m}.glb`));
-        EXTRA_MODELS.forEach(m => useGLTF.preload(`/assets/${m}.glb`));
+    //     PRELOAD_MODELS.forEach(item => {
+    //         useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item}.glb`);
+    //     });
 
-        // Textures
-        useTexture.preload(Object.values(WOOD_TEXTURES));
-        useTexture.preload([...FLOOR_TEXTURES]);
-        useTexture.preload([...WALL_TEXTURES]);
 
-        // Font (used by <Text> in DimensionLine)
-        preloadFont(
-            { characters: FONT_PRELOAD_CHARS },
-            () => { /* font ready */ }
-        );
-    }, []);
+    //     // Prop & extra models
+    //     PROP_MODELS.forEach(m => useGLTF.preload(`/assets/models/${m}.glb`));
+    //     EXTRA_MODELS.forEach(m => useGLTF.preload(`/assets/${m}.glb`));
+
+    //     // Textures
+    //     useTexture.preload(Object.values(WOOD_TEXTURES));
+    //     useTexture.preload([...FLOOR_TEXTURES]);
+    //     useTexture.preload([...WALL_TEXTURES]);
+
+    //     // Font (used by <Text> in DimensionLine)
+    //     preloadFont(
+    //         { characters: FONT_PRELOAD_CHARS },
+    //         () => { /* font ready */ }
+    //     );
+    // }, []);
 
     const removeItem = React.useCallback((id: string) => {
         claimedZoneKeys.clear();
@@ -486,6 +521,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }), [items, selectedItems, lastEdit, movingItemId, hoveredDropZoneKey, prevState,
         addItem, editItem, updateSelectedItems, groupItems, ungroupItems,
         removeItem, updateItems, undo, getItemType]);
+
 
     return (
         <ItemsContext.Provider value={contextValue}>
