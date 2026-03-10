@@ -522,8 +522,9 @@ export type DropZoneEntry = {
 };
 const dropZoneBoxes = new Map<string, DropZoneEntry>();
 const zoneOccupants = new Map<string, string>();
-const EXCLUSIVE_ZONE_ACCEPT_TYPES = new Set(["cubo", "cubo-80", "expansion", "expansion-mini"]);
+const EXCLUSIVE_ZONE_ACCEPT_TYPES = new Set(["cubo", "cubo-80", "expansion", "expansion-80", "expansion-mini"]);
 const CORE_MODULE_ZONE_TYPES = new Set(["cubo", "cubo-80"]);
+const EXPANSION_MODULE_ZONE_TYPES = new Set(["expansion", "expansion-80"]);
 const CORE_MODULE_WIDTH: Record<string, number> = {
     cubo: 0.625,
     "cubo-80": 0.825,
@@ -533,6 +534,15 @@ const isStructuralZone = (zone: DropZone): boolean =>
     zone.acceptTypes.some((t) => EXCLUSIVE_ZONE_ACCEPT_TYPES.has(t));
 const isCoreModuleZone = (zone: DropZone): boolean =>
     zone.acceptTypes.some((t) => CORE_MODULE_ZONE_TYPES.has(t));
+const isExpansionModuleZone = (zone: DropZone): boolean =>
+    zone.acceptTypes.some((t) => EXPANSION_MODULE_ZONE_TYPES.has(t));
+const isExpansionMiniZone = (zone: DropZone): boolean =>
+    zone.acceptTypes.includes("expansion-mini");
+const getExpansionLateralSide = (direction: string): "left" | "right" | null => {
+    if (direction.startsWith("expansion-left-")) return "left";
+    if (direction.startsWith("expansion-right-")) return "right";
+    return null;
+};
 const isMontessorianaShelfZone = (zone: DropZone): boolean =>
     zone.acceptTypes.includes("mensola-montessoriana") ||
     zone.direction.includes("mensola-montessoriana");
@@ -652,6 +662,9 @@ const isZoneOccupied = (
     const slotKey = getDropZoneSlotKey(entry);
     const strictOccupation = isStructuralZone(entry.zone);
     const coreModuleZone = isCoreModuleZone(entry.zone);
+    const expansionModuleZone = isExpansionModuleZone(entry.zone);
+    const expansionMiniZone = isExpansionMiniZone(entry.zone);
+    const expansionSide = getExpansionLateralSide(entry.zone.direction);
     const excludedIdsSet = new Set<string>(excludeIds);
     const anchoredToSameParent = getAnchoredDescendants(entry.parentId, excludeIds, { nonStructuralOnly: true });
 
@@ -685,6 +698,33 @@ const isZoneOccupied = (
                 return true;
             }
             if (blocksStandardShelfSlots && isStandardShelfSlotZone(occupiedEntry.zone)) {
+                return true;
+            }
+        }
+    }
+
+    // Expansion mini slots and full expansion side slots are mutually exclusive.
+    // This must work both within the same parent and across overlapping reciprocal side zones.
+    if (expansionSide && (expansionModuleZone || expansionMiniZone)) {
+        for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
+            if (excludedIdsSet.has(occupantId)) continue;
+            const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
+            if (!occupiedEntry) continue;
+            const occupiedSide = getExpansionLateralSide(occupiedEntry.zone.direction);
+            if (occupiedSide !== expansionSide) continue;
+            if (occupantId === entry.parentId) continue;
+
+            const isCounterpartPair =
+                (expansionModuleZone && isExpansionMiniZone(occupiedEntry.zone)) ||
+                (expansionMiniZone && isExpansionModuleZone(occupiedEntry.zone));
+            if (!isCounterpartPair) continue;
+
+            const occupiedExpanded = occupiedEntry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
+            const overlapsByZoneVolume =
+                expandedBox.intersectsBox(occupiedExpanded) ||
+                occupiedEntry.box.intersectsBox(expandedBox);
+
+            if (overlapsByZoneVolume || occupiedEntry.parentId === entry.parentId) {
                 return true;
             }
         }

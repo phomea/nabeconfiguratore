@@ -230,9 +230,7 @@ export default function Scene3D() {
 
 
     useFrame(() => {
-
-
-
+        if (cameraType === "orthographic") return; // non auto-fit in ortho perché confonde più che aiutare
         if (movingItemId) return;
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
         if (!shouldAutoFitRef.current) return;
@@ -393,7 +391,7 @@ export default function Scene3D() {
                 dampingFactor={1}
                 zoomSpeed={0.5}
                 rotateSpeed={0.8}
-                enableRotate={cameraType === "perspective"}
+                enableRotate={false}
                 // enablePan={false}
                 minPolarAngle={Math.PI / 4}
                 maxPolarAngle={Math.PI / 2}
@@ -402,7 +400,7 @@ export default function Scene3D() {
                 maxDistance={6}
                 minDistance={1.5}
                 minZoom={100}
-                target={[2, 0, 0]}
+                target={cameraType === "perspective" ? [0, 0, 0] : [0, 0, 0]}
 
                 touches={
                     {

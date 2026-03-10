@@ -19,7 +19,7 @@ const useCamera = () => {
             return (
                 <PerspectiveCamera
                     makeDefault
-                    position={[-2, 1, 3]}
+                    position={[0, 0, 3]}
                     fov={50}
                     near={0.001}
                     far={100}
@@ -29,6 +29,11 @@ const useCamera = () => {
             return (
                 <OrthographicCamera
                     makeDefault
+
+                    left={0}
+                    right={0}
+                    top={0}
+                    bottom={0}
                     near={0.001}
                     far={100}
                     zoom={200}          // puoi aumentare/diminuire per avere lo stesso “ingrandimento”

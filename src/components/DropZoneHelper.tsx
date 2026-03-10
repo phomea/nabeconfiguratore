@@ -79,9 +79,10 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     const entry = dropZoneBoxes.get(zoneKey);
     if (!entry) return false;
 
-    const excludeIds = [movingItemId, parentId].filter(Boolean) as string[];
+    // Keep helper visibility aligned with drag selection logic.
+    const excludeIds = movingItemId ? [movingItemId] : [];
     return isZoneOccupied(entry, excludeIds, items, zoneKey);
-  }, [zoneKey, parentId, movingItemId, lastEdit, hasSize, items]);
+  }, [zoneKey, movingItemId, lastEdit, hasSize, items]);
 
   const isHovered = hoveredDropZoneKey === zoneKey;
   const showVisual = !!isCompatible && !isOccupied && hasSize;
