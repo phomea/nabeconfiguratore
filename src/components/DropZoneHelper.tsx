@@ -31,6 +31,8 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   const hasSize = parentBBoxSize[0] > 0 && parentBBoxSize[1] > 0 && parentBBoxSize[2] > 0;
 
   // Register/unregister bounding box in the global map (needed for auto-placement on click)
+  // lastEdit is included so that if dropZoneBoxes is cleared (e.g. by safety migration),
+  // every DropZoneHelper re-registers on the next state change instead of staying deleted.
   useLayoutEffect(() => {
     if (!hasSize) return;
 
@@ -61,7 +63,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     return () => {
       dropZoneBoxes.delete(zoneKey);
     };
-  }, [parentPosition[0], parentPosition[1], parentPosition[2], parentBBoxSize[0], parentBBoxSize[1], parentBBoxSize[2], zoneKey, hasSize]);
+  }, [parentPosition[0], parentPosition[1], parentPosition[2], parentBBoxSize[0], parentBBoxSize[1], parentBBoxSize[2], zoneKey, hasSize, lastEdit]);
 
   // Determine visibility
   const movingItem = movingItemId

@@ -137,7 +137,7 @@ const Nightlight = ({ bBox }: IEnvironmentProps) => {
     const woodFloorTexture = useTexture({
         map: '/assets/textures/floor/wood_floor_diff_4k.webp',
         bumpMap: '/assets/textures/floor/wood_floor_disp_4k.webp',
-        roughness: '/assets/textures/floor/wood_floor_rough_4k.webp',
+        roughness: '/assets/textures/floor/wood_floor_rough_4k.exr',
 
         // roughnessMap: '/assets/textures/floor/wood_floor_rough_4k.exr'
     });

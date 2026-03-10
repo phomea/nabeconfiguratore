@@ -110,7 +110,8 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   React.useEffect(() => {
     const textures = [woodTexture.map, woodTexture.normalMap, woodTexture.roughnessMap, woodTexture.aoMap];
     textures.forEach(tex => {
-      tex.repeat.set(1, 1);
+      tex.repeat.set(0.5, 0.5);
+
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
     });

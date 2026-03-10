@@ -136,8 +136,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     useEffect(() => {
 
-
-
         if (!availableItems) return;
 
         const cubo = availableItems.find(i => i.id === "cubo-scaffale");
@@ -147,6 +145,9 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...cubo,
             ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
         });
+        invalidate();
+
+
         const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
 
         if (!mensola) return;
@@ -155,7 +156,8 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ...mensola,
                 ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
             });
-        }, 1500);
+            invalidate();
+        }, 1000);
 
     }, [availableItems]);
 
@@ -183,7 +185,6 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 undo();
             }
         };
-
         window.addEventListener('keydown', handleKeyDown);
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
@@ -266,35 +267,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setMovingItemId((prev) => (prev ? (remap.get(prev) ?? prev) : prev));
         setItems(nextItems);
         setLastEdit((prev) => prev + 1);
+
     }, [items]);
 
-    // Preload assets (models, textures, fonts)
-    // useEffect(() => {
-    //     // Library item models
-    //     availableItems.forEach(item => {
-    //         useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
-    //     });
 
-    //     PRELOAD_MODELS.forEach(item => {
-    //         useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item}.glb`);
-    //     });
-
-
-    //     // Prop & extra models
-    //     PROP_MODELS.forEach(m => useGLTF.preload(`/assets/models/${m}.glb`));
-    //     EXTRA_MODELS.forEach(m => useGLTF.preload(`/assets/${m}.glb`));
-
-    //     // Textures
-    //     useTexture.preload(Object.values(WOOD_TEXTURES));
-    //     useTexture.preload([...FLOOR_TEXTURES]);
-    //     useTexture.preload([...WALL_TEXTURES]);
-
-    //     // Font (used by <Text> in DimensionLine)
-    //     preloadFont(
-    //         { characters: FONT_PRELOAD_CHARS },
-    //         () => { /* font ready */ }
-    //     );
-    // }, []);
 
     const removeItem = React.useCallback((id: string) => {
         claimedZoneKeys.clear();

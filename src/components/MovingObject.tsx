@@ -6,9 +6,9 @@ import { Billboard, Html, useTexture } from "@react-three/drei";
 import { Item, colliderBoxes, computeBoundingBox, hasOverlapWithOthers, useItems } from "../context/ItemsContext";
 import React, { Suspense, useEffect, useRef } from "react";
 
-import { MODEL_BASE_PATH } from "../config/assets";
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
+import { MODEL_BASE_PATH } from "../config/assets";
 import StillItem from "./StillItem";
 import { useControls } from "../context/ControlsContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
@@ -76,31 +76,31 @@ const MovingObject = ({
   //   },
   // });
 
-  const woodTexture = useTexture({
-    map: "/assets/textures/Wood_032_basecolor.png",
-    normalMap: "/assets/textures/Wood_032_normal.png",
-    roughnessMap: "/assets/textures/Wood_032_roughness.png",
-    aoMap: "/assets/textures/Wood_032_ambientOcclusion.png",
-  });
+  // const woodTexture = useTexture({
+  //   map: "/assets/textures/Wood_032_basecolor.png",
+  //   normalMap: "/assets/textures/Wood_032_normal.png",
+  //   roughnessMap: "/assets/textures/Wood_032_roughness.png",
+  //   aoMap: "/assets/textures/Wood_032_ambientOcclusion.png",
+  // });
 
-  const t = woodTexture;
-  const repeat = 2;
+  // const t = woodTexture;
+  // const repeat = 2;
 
-  t.map.repeat.set(repeat, repeat);
-  t.map.wrapS = THREE.RepeatWrapping;
-  t.map.wrapT = THREE.RepeatWrapping;
+  // t.map.repeat.set(repeat, repeat);
+  // t.map.wrapS = THREE.RepeatWrapping;
+  // t.map.wrapT = THREE.RepeatWrapping;
 
-  t.normalMap.repeat.set(repeat, repeat);
-  t.normalMap.wrapS = THREE.RepeatWrapping;
-  t.normalMap.wrapT = THREE.RepeatWrapping;
+  // t.normalMap.repeat.set(repeat, repeat);
+  // t.normalMap.wrapS = THREE.RepeatWrapping;
+  // t.normalMap.wrapT = THREE.RepeatWrapping;
 
-  t.roughnessMap.repeat.set(repeat, repeat);
-  t.roughnessMap.wrapS = THREE.RepeatWrapping;
-  t.roughnessMap.wrapT = THREE.RepeatWrapping;
+  // t.roughnessMap.repeat.set(repeat, repeat);
+  // t.roughnessMap.wrapS = THREE.RepeatWrapping;
+  // t.roughnessMap.wrapT = THREE.RepeatWrapping;
 
-  t.aoMap.repeat.set(repeat, repeat);
-  t.aoMap.wrapS = THREE.RepeatWrapping;
-  t.aoMap.wrapT = THREE.RepeatWrapping;
+  // t.aoMap.repeat.set(repeat, repeat);
+  // t.aoMap.wrapS = THREE.RepeatWrapping;
+  // t.aoMap.wrapT = THREE.RepeatWrapping;
 
   const isOverlapping = useRef(false);
   const clickDownPos = useRef({ x: 0, y: 0 });
@@ -130,58 +130,58 @@ const MovingObject = ({
   ]);
 
   // materiali (hover / selezione / collisione)
-  React.useEffect(() => {
-    clonedScene.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
+  // React.useEffect(() => {
+  //   clonedScene.traverse((child) => {
+  //     if ((child as THREE.Mesh).isMesh) {
+  //       const mesh = child as THREE.Mesh;
+  //       mesh.castShadow = true;
+  //       mesh.receiveShadow = true;
 
-        const mapColor =
-          customizationColor === "wood" ? "#aaaaaa" : "#eeeeee";
+  //       const mapColor =
+  //         customizationColor === "wood" ? "#aaaaaa" : "#eeeeee";
 
-        let color =
-          item.selected || hover || parentMoving ? "#ffffff" : mapColor;
+  //       let color =
+  //         item.selected || hover || parentMoving ? "#ffffff" : mapColor;
 
-        if (item.selected) {
-          color = "#ffff00";
-        }
+  //       if (item.selected) {
+  //         color = "#ffff00";
+  //       }
 
-        const mat = new THREE.MeshStandardMaterial({
-          map: customizationColor === "wood" ? t.map : undefined,
-          normalMap: t.normalMap,
-          normalScale: new THREE.Vector2(2, 2),
-          roughnessMap: t.roughnessMap,
-          aoMap: t.aoMap,
-          roughness: customizationColor === "wood" ? 5 : 0.8,
-          metalness: customizationColor === "wood" ? 0 : 0.1,
-          color: new THREE.Color(color),
-        });
+  //       const mat = new THREE.MeshStandardMaterial({
+  //         map: customizationColor === "wood" ? t.map : undefined,
+  //         normalMap: t.normalMap,
+  //         normalScale: new THREE.Vector2(2, 2),
+  //         roughnessMap: t.roughnessMap,
+  //         aoMap: t.aoMap,
+  //         roughness: customizationColor === "wood" ? 5 : 0.8,
+  //         metalness: customizationColor === "wood" ? 0 : 0.1,
+  //         color: new THREE.Color(color),
+  //       });
 
-        if (overlapWith.current) {
-          mat.color = new THREE.Color("#ff0000");
-        }
+  //       if (overlapWith.current) {
+  //         mat.color = new THREE.Color("#ff0000");
+  //       }
 
-        mesh.material = mat;
-      }
-    });
-  }, [clonedScene, hover, parentMoving, item.selected, customizationColor, t, overlapWith]);
+  //       mesh.material = mat;
+  //     }
+  //   });
+  // }, [clonedScene, hover, parentMoving, item.selected, customizationColor, t, overlapWith]);
 
 
 
-  const processBehavior = (behavior: any) => {
-    if (!bbox) return false;
-    if (behavior.type === "addItem") {
-      const testBox = new THREE.Box3(
-        new THREE.Vector3(bbox.max.x + behavior.rules.position[0] - 0.0125, bbox.max.y + behavior.rules.position[1] - 0.0125, bbox.max.z + behavior.rules.position[2] - 0.0125),
-        new THREE.Vector3(bbox.max.x + behavior.rules.position[0] + 0.0125, bbox.max.y + behavior.rules.position[1] + 0.0125, bbox.max.z + behavior.rules.position[2] + 0.0125)
-      );
-      const overlap = hasOverlapWithOthers(item.id, testBox);
-      console.log("Test addItem behavior", item.id, overlap);
+  // const processBehavior = (behavior: any) => {
+  //   if (!bbox) return false;
+  //   if (behavior.type === "addItem") {
+  //     const testBox = new THREE.Box3(
+  //       new THREE.Vector3(bbox.max.x + behavior.rules.position[0] - 0.0125, bbox.max.y + behavior.rules.position[1] - 0.0125, bbox.max.z + behavior.rules.position[2] - 0.0125),
+  //       new THREE.Vector3(bbox.max.x + behavior.rules.position[0] + 0.0125, bbox.max.y + behavior.rules.position[1] + 0.0125, bbox.max.z + behavior.rules.position[2] + 0.0125)
+  //     );
+  //     const overlap = hasOverlapWithOthers(item.id, testBox);
+  //     console.log("Test addItem behavior", item.id, overlap);
 
-      return overlap;
-    }
-  }
+  //     return overlap;
+  //   }
+  // }
 
   return (
     <group>

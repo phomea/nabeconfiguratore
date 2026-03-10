@@ -1,43 +1,48 @@
+import { ContactShadows, Environment, Grid, Line, Plane } from '@react-three/drei'
 import { EffectComposer, N8AO } from '@react-three/postprocessing'
-import { Environment, Grid, Line, Plane } from '@react-three/drei'
 import { Suspense, memo } from 'react'
 
 import { IEnvironmentProps } from '../types/IEnvironment'
+import { useItems } from '../context/ItemsContext'
 import { usePerformanceDebug } from '../context/PerformanceDebugContext'
 
 const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
     const { profile: performanceProfile } = usePerformanceDebug()
-
+    const { lastEdit } = useItems();
     return (
         <>
-            <fog attach="fog" args={['#eeeeee', 14, 70]} />
-            <color attach="background" args={['#dddddd']} />
+            <fog attach="fog" args={['#fff', 14, 70]} />
+            <color attach="background" args={['#fff']} />
+
+
 
             <directionalLight
                 position={[8, 10, 6]}
-                intensity={4}
+                intensity={1}
                 castShadow
                 shadow-mapSize={[performanceProfile.shadows.mapSize, performanceProfile.shadows.mapSize]}
                 shadow-camera-near={0.5}
                 shadow-camera-far={50}
-                shadow-camera-left={-18}
-                shadow-camera-right={18}
-                shadow-camera-top={18}
-                shadow-camera-bottom={-18}
+                shadow-camera-left={-8}
+                shadow-camera-right={8}
+                shadow-camera-top={8}
+                shadow-camera-bottom={-8}
                 shadow-bias={-0.00005}
                 shadow-radius={performanceProfile.shadows.radius}
                 shadow-normalBias={performanceProfile.shadows.normalBias}
             />
 
+
             <spotLight
-                position={[12, 9, 2]}
+                position={[0, 9, 5]}
                 angle={Math.PI / 6}
-                penumbra={0.7}
-                intensity={8}
+                penumbra={1}
+                intensity={100}
+                castShadow
                 shadow-mapSize-width={performanceProfile.shadows.mapSize}
                 shadow-mapSize-height={performanceProfile.shadows.mapSize}
                 shadow-bias={0.0001}
-                shadow-radius={performanceProfile.shadows.radius + 1}
+                shadow-radius={performanceProfile.shadows.radius + 20}
             />
 
             <directionalLight position={[-8, 6, 5]} intensity={0.22} />
@@ -46,9 +51,9 @@ const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
             <hemisphereLight args={['#f3f3f3', '#bebebe', 0.5]} />
             <ambientLight intensity={0.12} />
 
-            <Suspense fallback={null}>
-                <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={0.14} />
-            </Suspense>
+
+            <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={0.3} />
+
 
             <Plane name='Pavimento' rotation={[-Math.PI / 2, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
                 <meshStandardMaterial
@@ -88,18 +93,18 @@ const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
             )}
 
             <Grid
-                position={[0, 0, 0.001]}
+                position={[0, 2.5, 0.001]}
                 sectionColor="#79aea3"
                 cellColor={'#888888'}
                 sectionThickness={1}
                 cellThickness={0.5}
                 rotation={[Math.PI / 2, 0, 0]}
-                args={[50, 5]}
+                args={[10, 5]}
                 cellSize={0.1}
                 sectionSize={1}
             />
 
-            <Line points={[[bBox?.min.x, bBox?.max.y, 0], [bBox?.min.x + 1, bBox?.max.y, 0]]} color="#79aea3" lineWidth={3} />
+            {/* <Line points={[[bBox?.min.x, bBox?.max.y, 0], [bBox?.min.x + 1, bBox?.max.y, 0]]} color="#79aea3" lineWidth={3} /> */}
         </>
     )
 }

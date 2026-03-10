@@ -2,19 +2,23 @@ import * as THREE from 'three'
 
 import { Box, OrbitControls } from '@react-three/drei'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { colliderBoxes, useItems } from './context/ItemsContext'
+import { colliderBoxes, dropZoneBoxes, useItems } from './context/ItemsContext'
 import { useFrame, useThree } from '@react-three/fiber'
 
 import { DimensionLine } from './components/DimensionLine'
 import { DimensionsHelper } from './components/DimensionHelper'
+import DynamicLight from './environments/DynamicLight'
 import MovingItem from './components/MovingItem'
+import NoEnvironment from './environments/NoEnvironment';
+import RoomStandard from './environments/RoomStandard'
+import StudioLight from './environments/StudioLight'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
 
-const DynamicLight = lazy(() => import('./environments/DynamicLight'))
-const NoEnvironment = lazy(() => import('./environments/NoEnvironment'))
-const RoomStandard = lazy(() => import('./environments/RoomStandard'))
-const StudioLight = lazy(() => import('./environments/StudioLight'))
+// const DynamicLight = lazy(() => import('./environments/DynamicLight'))
+// const NoEnvironment = lazy(() => import('./environments/NoEnvironment'))
+// const RoomStandard = lazy(() => import('./environments/RoomStandard'))
+// const StudioLight = lazy(() => import('./environments/StudioLight'))
 
 const DEFAULT_SCENE_BOX = new THREE.Box3(
     new THREE.Vector3(-1, 0, -1),
@@ -253,14 +257,12 @@ export default function Scene3D() {
         //     newZ = Math.round((c.z - 0.01) * 100) / 100
         // }
         // c.set(c.x, c.y, newZ)
-        // // c.set(c.x, c.y, c.z)
-        // // consenti il pan solo lungo X
-        // // t.set(c.x / 3 * 2, c.y / 2, t.z)
+        // c.set(c.x, c.y, c.z)
+        // consenti il pan solo lungo X
+
         // t.set(c.x, c.y, t.z)
 
-        // console.log(newZ, fixedCamera.current.z)
-        // console.log(fixedCamera.current, fixedCamera.current.sub(new THREE.Vector3()).z, boxSize);
-        // t.set(center.x, center.y, fixedTarget.z)
+
 
         const dz = targetZ - c.z;
         if (Math.abs(dz) < epsilon) {
@@ -272,6 +274,8 @@ export default function Scene3D() {
             c.z = c.z + dz * lerpFactor;
         }
 
+        // t.set(c.x / 3 * 2, c.y / 2, t.z)
+
         t.set(c.x, c.y, t.z);
 
         controls.update()
@@ -279,32 +283,37 @@ export default function Scene3D() {
 
     return (
         <>
-            <Suspense fallback={null}>
-                {lightingPreset === 'none' && <NoEnvironment bBox={sceneBox} />}
-                {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}
-                {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={sceneBox} preset={lightingPreset} />}
-                {lightingPreset !== 'none' && (
-                    <group>
-                        <RoomStandard bBox={sceneBox} />
-                    </group>
-                )}
-            </Suspense>
 
-
-            <Suspense fallback={null}>
-
-
-                <group ref={setSceneGroupRef}>
-                    {items.map((item, index) => lightingPreset == "none" ? (
-                        // <MovingObject key={index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
-                        <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
-                    ) : (
-                        <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
-                    ))}
+            {lightingPreset === 'none' && <NoEnvironment bBox={sceneBox} />}
+            {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}
+            {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={sceneBox} preset={lightingPreset} />}
+            {lightingPreset !== 'none' && (
+                <group>
+                    <RoomStandard bBox={sceneBox} />
                 </group>
-            </Suspense>
+            )}
+
+
+
+
+
+
+            <group ref={setSceneGroupRef}>
+                {items.map((item, index) => lightingPreset == "none" ? (
+                    // <MovingObject key={index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
+                    <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
+                ) : (
+                    <MovingItem key={item.id ?? index} model={item.model} position={item.position} minY={item.minY} snaps={item.snaps} maxY={item.maxY} items={item.items} item={item} />
+                ))}
+            </group>
+
 
             {/* {Array.from(dropZoneBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.box.max.x - box.box.min.x, box.box.max.y - box.box.min.y, box.box.max.z - box.box.min.z]} position={[box.box.min.x + (box.box.max.x - box.box.min.x) / 2, box.box.min.y + (box.box.max.y - box.box.min.y) / 2, box.box.min.z + (box.box.max.z - box.box.min.z) / 2]}>
+                    <meshBasicMaterial color="green" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
+            {/* {dropZoneBoxes && Array.from(dropZoneBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.box.max.x - box.box.min.x, box.box.max.y - box.box.min.y, box.box.max.z - box.box.min.z]} position={[box.box.min.x + (box.box.max.x - box.box.min.x) / 2, box.box.min.y + (box.box.max.y - box.box.min.y) / 2, box.box.min.z + (box.box.max.z - box.box.min.z) / 2]}>
                     <meshBasicMaterial color="green" wireframe opacity={0.5} transparent />
                 </Box>
@@ -319,6 +328,11 @@ export default function Scene3D() {
 
             
             {Array.from(colliderBoxes.entries()).map(([index, box]) => (
+                <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
+                    <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
+                </Box>
+            ))} */}
+            {/* {Array.from(colliderBoxes.entries()).map(([index, box]) => (
                 <Box key={index} args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]} position={[box.min.x + (box.max.x - box.min.x) / 2, box.min.y + (box.max.y - box.min.y) / 2, box.min.z + (box.max.z - box.min.z) / 2]}>
                     <meshBasicMaterial color="blue" wireframe opacity={0.5} transparent />
                 </Box>

@@ -54,7 +54,7 @@ const UiMain = () => {
 
     return (
         <>
-            {isMobile && mobileSwitches.length > 0 && (
+            {/* {isMobile && mobileSwitches.length > 0 && (
                 <div
                     className="fixed left-4 top-4 z-20 flex max-w-[75vw] flex-wrap gap-2 md:hidden"
                     style={{ paddingTop: 'max(env(safe-area-inset-top), 0px)' }}
@@ -80,9 +80,9 @@ const UiMain = () => {
                         )
                     })}
                 </div>
-            )}
+            )} */}
 
-            <Searchbar isVisible={showSearch} />
+            <Searchbar />
             <Toolbar isVisible={showToolbar} />
             <BottomBar showMainControls={showMainControls} showEditControls={showEditControls} />
             <ItemsBar isVisible={showCart} />

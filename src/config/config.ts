@@ -10,7 +10,7 @@ export const DPR = {
   /** DPR lerp duration in ms */
   lerpDuration: 400,
   /** DPR when no lighting environment is active */
-  noLighting: 2,
+  noLighting: 1.4,
 } as const;
 
 // ─── Tone Mapping ───────────────────────────────────────────────
@@ -85,12 +85,12 @@ export const UI = {
 // ─── Material Defaults ──────────────────────────────────────────
 export const MATERIALS = {
   wood: {
-    normalScale: 4,
-    roughness: 3,
+    normalScale: 2,
+    roughness: 1,
     metalness: 0,
   },
   white: {
-    roughness: 2,
+    roughness: 0.8,
     metalness: 0.1,
   },
 } as const;

@@ -31,7 +31,13 @@ const Toolbar = ({ isVisible = true }: ToolbarProps) => {
     }
 
     return (
-        <div className="fixed left-4 md:left-6 top-1/2 -translate-y-1/2 md:top-auto md:translate-y-0 md:bottom-20 toolbar flex flex-col gap-2 p-0 max-h-[60vh] overflow-y-auto md:overflow-visible">
+        <div className=" fixed   bottom-0
+        toolbar flex gap-2 max-h-[60vh] overflow-y-auto
+        flex-row md:flex-col md:max-h-[80vh]
+        scroll-auto w-full
+        p-4
+        md:p-0
+        md:w-auto md:top-auto md:translate-y-0 md:bottom-20 md:overflow-visible md:left-6">
             {getAvailableItems().map((item, index) => item.name.includes("Connettore") ? null : (
                 <div key={item.id + "-" + index} className="relative group">
                     <div key={item.id} draggable={item.variants && item.variantLocked ? false : true}
@@ -50,12 +56,13 @@ const Toolbar = ({ isVisible = true }: ToolbarProps) => {
                             handleDragStart(e, item);
                         }} style={{
                             touchAction: "none"
-                        }} className="relative border-2 border-white group-hover:border-brand toolbar-item bg-white rounded-full shadow hover:shadow-2xl cursor-pointer aspect-square w-11 h-11 overflow-hidden z-10">
-                        <img src={`/assets/thumbs/${item.model}.png`} alt={item.name} className="w-full h-full object-cover" />
+                        }} className=" relative border-2 border-white group-hover:border-brand toolbar-item bg-white rounded-full shadow hover:shadow-2xl cursor-pointer aspect-square w-14 h-14 overflow-hidden z-10">
+                        <img src={`/assets/thumbs/${item.model}.png`} alt={item.name} className="object-cover p-2 w-full h-full" />
                     </div>
 
+
                     {item.variants && item.variantLocked && (
-                        <div className="flex md:hidden flex-row gap-1 mt-1">
+                        <div className="flex hidden flex-row gap-1 mt-2 group-active:flex">
                             {item.variants.map((variant, variantIndex) => (
                                 <div
                                     key={`${item.id}-mobile-variant-${variantIndex}`}
@@ -74,7 +81,7 @@ const Toolbar = ({ isVisible = true }: ToolbarProps) => {
                         </div>
                     )}
 
-                    <div className="absolute flex-row items-center text-xs opacity-0 hidden group-hover:flex group-hover:opacity-100 group-hover:pointer-events-auto left-0 pl-12 top-1/2 -translate-y-1/2 transition-opacity whitespace-nowrap">
+                    <div className="absolute flex-row items-center text-xs opacity-0 hidden group-hover:flex group-hover:opacity-100 group-hover:pointer-events-auto left-0 pl-16 top-1/2 -translate-y-1/2 transition-opacity whitespace-nowrap">
                         {item.variants && item.variantLocked && (
                             <div className=" flex flex-row gap-1">
                                 {item.variants.map((variant, index) => (
