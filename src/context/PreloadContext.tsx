@@ -1,12 +1,14 @@
 import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PRELOAD_MODELS, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
+import React, { lazy } from "react";
 import { useProgress, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-import React from "react";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader";
 import { Suspense } from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
 import { useEffect } from "react";
+import { useGLTF } from "@react-three/drei";
 import { useLoader } from "@react-three/fiber";
 
 const Loading = ({ text = "Loading..." }) => {
@@ -25,11 +27,12 @@ const Loading = ({ text = "Loading..." }) => {
 export const PreloadContext = ({ children }) => {
     const { active, loaded, progress, total } = useProgress();
 
-
     const [initialPreload, setInitialPreload] = React.useState(false);
+    const loadScene3D = () => import('../Scene3D')
 
 
     useEffect(() => {
+        loadScene3D();
         // Library item models
         availableItems.forEach(item => {
             useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
@@ -54,6 +57,9 @@ export const PreloadContext = ({ children }) => {
             { characters: FONT_PRELOAD_CHARS },
             () => { /* font ready */ }
         );
+
+        useLoader.preload(HDRLoader, '/assets/hdr/potsdamer_platz_1k.hdr');
+
     }, []);
 
     useEffect(() => {
