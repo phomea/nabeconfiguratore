@@ -718,7 +718,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.87, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-0",
@@ -726,7 +725,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.776, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-1",
@@ -734,7 +732,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.694, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-2",
@@ -742,7 +739,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.61, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-3",
@@ -750,7 +746,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.527, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-4",
@@ -758,7 +753,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.442, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-5",
@@ -766,7 +760,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.359, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-6",
@@ -774,7 +767,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.276, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-7",
@@ -782,7 +774,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.192, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-8",
@@ -790,7 +781,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.11, 0.03],
             scale: [0.6, 0.001, 0.25],
-            slotKey: "mensole",
           },
         ],
         items: [
@@ -830,13 +820,13 @@ export const availableItems: Item[] = [
         dropZones: [
           {
             direction: "expansion-right-expansion",
-            offset: [0.625, 0, 0.01],
+            offset: [0.825, 0, 0.01],
             scale: [0, 0, 0.001],
             acceptTypes: ["expansion-80"],
           },
           {
             direction: "expansion-left-expansion",
-            offset: [-0.625, 0, 0.01],
+            offset: [-0.825, 0, 0.01],
             scale: [0, 0, 0.001],
             acceptTypes: ["expansion-80"],
           },
@@ -848,34 +838,34 @@ export const availableItems: Item[] = [
           },
           {
             direction: "expansion-top-left-expansion",
-            offset: [-0.625, 1.01, 0.01],
+            offset: [-0.825, 1.01, 0.01],
             scale: [0, 0, 0.001],
             acceptTypes: ["expansion-80"],
           },
           {
             direction: "expansion-top-right-expansion",
-            offset: [0.625, 1.01, 0.01],
+            offset: [0.825, 1.01, 0.01],
             scale: [0, 0, 0.001],
             acceptTypes: ["expansion-80"],
           },
 
           {
             direction: "expansion-right-expansion-mini-1",
-            offset: [0.625, 0, 0.01],
+            offset: [0.825, 0, 0.01],
             scale: [0, 0.36, 0.001],
             acceptTypes: ["expansion-mini"],
             cascade: true,
           },
           {
             direction: "expansion-right-expansion-mini-2",
-            offset: [0.625, 0.34, 0.01],
+            offset: [0.825, 0.34, 0.01],
             scale: [0, 0.36, 0.001],
             acceptTypes: ["expansion-mini"],
             cascade: true,
           },
           {
             direction: "expansion-right-expansion-mini-3",
-            offset: [0.625, 0.59, 0.01],
+            offset: [0.825, 0.59, 0.01],
             scale: [0, 0.36, 0.001],
             acceptTypes: ["expansion-mini"],
             cascade: true,
@@ -889,7 +879,7 @@ export const availableItems: Item[] = [
           // },
           {
             direction: "expansion-left-expansion-mini",
-            offset: [-0.625, 0, 0.01],
+            offset: [-0.825, 0, 0.01],
             scale: [0, 0, 0.001],
             acceptTypes: ["expansion-mini"],
             snapToZone: [true, false, true],
@@ -909,13 +899,13 @@ export const availableItems: Item[] = [
           },
           {
             direction: "expansion-bottom-left-cubo",
-            offset: [-0.625, -0.84, 0.01],
+            offset: [-0.825, -0.84, 0.01],
             scale: [0, 0.78, 0.001],
             acceptTypes: ["cubo-80"],
           },
           {
             direction: "expansion-bottom-right-cubo",
-            offset: [0.625, -0.84, 0.01],
+            offset: [0.825, -0.84, 0.01],
             scale: [0, 0.78, 0.001],
             acceptTypes: ["cubo-80"],
           },
@@ -925,7 +915,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.87, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-0",
@@ -933,7 +922,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.776, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-1",
@@ -941,7 +929,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.694, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-2",
@@ -949,7 +936,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.61, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-3",
@@ -957,7 +943,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.527, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-4",
@@ -965,7 +950,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.442, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-5",
@@ -973,7 +957,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.359, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-6",
@@ -981,7 +964,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.276, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-7",
@@ -989,7 +971,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.192, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
           {
             direction: "appoggio-mensola-8",
@@ -997,7 +978,6 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.11, 0.03],
             scale: [0.8, 0.001, 0.25],
-            slotKey: "mensole",
           },
         ],
         items: [

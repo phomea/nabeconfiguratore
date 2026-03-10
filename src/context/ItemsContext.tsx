@@ -207,7 +207,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const isLegacyShelfSlot =
                 zone.slotKey === "mensole" &&
                 zone.direction.startsWith("appoggio-mensola-") &&
-                zone.acceptTypes.includes("mensola");
+                zone.acceptTypes.some((t) => t === "mensola" || t === "mensola80" || t === "scrivania");
 
             if (!isLegacyShelfSlot) {
                 return zone;
