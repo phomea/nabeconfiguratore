@@ -133,8 +133,11 @@ function CameraManager() {
 
 
 function App() {
-  const { init } = useWindowMessages()
+  const { init, onWindowMessage } = useWindowMessages()
   const { profile: performanceProfile } = usePerformanceDebug()
+
+
+
 
   useEffect(() => {
     init()
@@ -151,8 +154,25 @@ function App() {
     addItem(data);
   }, [addItem]);
 
+
+  useEffect(() => {
+    onWindowMessage("drop", (event) => {
+
+      if (event.item.variants && event.item.variant !== undefined) {
+        addItem({
+          ...event.item,
+          ...event.item.variants[event.item.variant]
+        });
+      } else {
+        addItem(event.item);
+      }
+
+    });
+  }, [onWindowMessage, addItem])
+
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
+    console.log(e);
   }, []);
 
   const maxDpr = performanceProfile.canvas.maxDpr

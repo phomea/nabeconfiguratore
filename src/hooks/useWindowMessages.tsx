@@ -20,14 +20,19 @@ const useWindowMessages = () => {
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
+
+
             const data = event.data;
             if (!data || typeof data.type !== "string") return;
             if (!data.type.startsWith("configurator:")) return;
 
+
+
             const type = data.type.replace("configurator:", "");
             const callback = callbacksRef.current[type];
+
             if (callback) {
-                callback(data.payload);
+                callback(data);
             }
         };
 
