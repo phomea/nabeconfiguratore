@@ -24,6 +24,16 @@ export type DropZone = {
   direction: string;
   /** Optional manual key to group alternative drop zones that represent the same physical slot. */
   slotKey?: string;
+  /**
+   * If this zone exists in the scene, overlapping zones become unavailable
+   * for the listed incoming `zoneType`s even when not physically occupied.
+   */
+  blocksAvailabilityForTypes?: string[];
+  /**
+   * Minimum overlap (x, y, z in world units) required to activate
+   * `blocksAvailabilityForTypes`. Useful to ignore tiny intentional overlaps.
+   */
+  blocksAvailabilityMinOverlap?: [number, number, number];
   offset: [number, number, number];
   scale?: [number, number, number];
   snapToZone?: [boolean, boolean, boolean];

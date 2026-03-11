@@ -103,7 +103,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     }
     return [0, 0, 0];
 
-  }, [box]);
+  }, [box, item.position[0], item.position[1], item.position[2], lastEdit]);
   return (
     <group
       onPointerEnter={() => {

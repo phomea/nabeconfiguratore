@@ -33,7 +33,7 @@ const HelperItem = React.forwardRef<THREE.Mesh, HelperItemProps>(({ item, origin
 
   useEffect(() => {
 
-    if (!ref.current || !movingItemId) return;
+    if (!ref.current) return;
     const box = computeBoundingBox(ref.current, 0, 0, 0);
     // box.translate(new THREE.Vector3(origin[0], origin[1], origin[2]));
     if (isHelper) {

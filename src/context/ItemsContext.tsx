@@ -34,7 +34,12 @@ type ItemsContextType = {
 
     removeItem: (id: string) => void;
     updateItems: () => void;
-    editItem: (id: string, updatedFields: Partial<Item>, update?: boolean) => void;
+    editItem: (
+        id: string,
+        updatedFields: Partial<Item>,
+        update?: boolean,
+        options?: { previousPosition?: [number, number, number] }
+    ) => void;
 
     lastEdit: number;
     setLastEdit: React.Dispatch<React.SetStateAction<number>>;
@@ -129,9 +134,20 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     itemsRef.current = items;
     const movingItemIdRef = useRef(movingItemId);
     movingItemIdRef.current = movingItemId;
+    const prevMovingItemIdRef = useRef<string | null>(null);
 
 
 
+
+
+    useEffect(() => {
+        // Force one extra render right after drag end so UI helpers/quotes
+        // read the already-updated spatial maps (collider/helpers/dropzones).
+        if (prevMovingItemIdRef.current && movingItemId === null) {
+            setLastEdit(prev => prev + 1);
+        }
+        prevMovingItemIdRef.current = movingItemId;
+    }, [movingItemId]);
 
 
     useEffect(() => {
@@ -285,7 +301,12 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLastEdit(prev => prev + 1);
     }, []);
 
-    const editItem = React.useCallback((id: string, updatedFields: Partial<Item>, update = true) => {
+    const editItem = React.useCallback((
+        id: string,
+        updatedFields: Partial<Item>,
+        update = true,
+        options?: { previousPosition?: [number, number, number] }
+    ) => {
         // setPrevState(prev => [...prev, items]);
 
         setItems(prevItems => {
@@ -297,11 +318,33 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             if (updatedFields.position) {
                 const oldItem = prevItems.find(i => i.id === id);
                 if (oldItem) {
-                    const dx = updatedFields.position[0] - oldItem.position[0];
-                    const dy = updatedFields.position[1] - oldItem.position[1];
-                    const dz = updatedFields.position[2] - oldItem.position[2];
+                    const basePosition = options?.previousPosition ?? oldItem.position;
+                    const dx = updatedFields.position[0] - basePosition[0];
+                    const dy = updatedFields.position[1] - basePosition[1];
+                    const dz = updatedFields.position[2] - basePosition[2];
 
                     if (dx !== 0 || dy !== 0 || dz !== 0) {
+                        const deltaVec = new THREE.Vector3(dx, dy, dz);
+
+                        // Final/snap updates must keep parent collider/dropzones aligned immediately.
+                        // During live drag (update=false) parent collider is already updated externally.
+                        if (update) {
+                            const rootCollider = colliderBoxes.get(id);
+                            if (rootCollider) {
+                                rootCollider.translate(deltaVec);
+                            }
+
+                            for (const [, entry] of dropZoneBoxes) {
+                                if (entry.parentId !== id) continue;
+                                entry.box.translate(deltaVec);
+                                entry.parentPosition = [
+                                    entry.parentPosition[0] + dx,
+                                    entry.parentPosition[1] + dy,
+                                    entry.parentPosition[2] + dz,
+                                ];
+                            }
+                        }
+
                         // BFS: find all descendants recursively
                         const descendants = new Set<string>();
                         const queue = [id];
@@ -315,9 +358,36 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                             }
                         }
 
-                        if (descendants.size > 0) {
-                            const deltaVec = new THREE.Vector3(dx, dy, dz);
+                        // Keep helper boxes in sync with moved parent + cascade descendants.
+                        const movedItemIds = new Set<string>([id, ...descendants]);
+                        const movedItemPrefixes = [...movedItemIds].map((movedId) => `${movedId}-child-`);
+                        const translatedHelperIds = new Set<string>();
 
+                        for (const movedItemId of movedItemIds) {
+                            const movedItem = prevItems.find(i => i.id === movedItemId);
+                            if (!movedItem?.helpers?.length) continue;
+                            for (const helper of movedItem.helpers) {
+                                if (!helper.id) continue;
+                                const helperBox = helpersBoxes.get(helper.id);
+                                if (helperBox) {
+                                    helperBox.translate(deltaVec);
+                                    translatedHelperIds.add(helper.id);
+                                }
+                            }
+                        }
+
+                        // Also include helper boxes belonging to moved runtime subtrees (child ids).
+                        for (const [helperId, helperBox] of helpersBoxes) {
+                            if (translatedHelperIds.has(helperId)) continue;
+                            const belongsToMovedTree =
+                                movedItemIds.has(helperId) ||
+                                movedItemPrefixes.some((prefix) => helperId.startsWith(prefix));
+                            if (!belongsToMovedTree) continue;
+                            helperBox.translate(deltaVec);
+                            translatedHelperIds.add(helperId);
+                        }
+
+                        if (descendants.size > 0) {
                             updatedItems = updatedItems.map(item => {
                                 if (!descendants.has(item.id)) return item;
                                 return {
@@ -577,6 +647,13 @@ const getDropZoneSlotKey = (entry: DropZoneEntry): string => {
     return `${entry.parentId}::${slot}`;
 };
 
+const getBoxOverlapSize = (a: THREE.Box3, b: THREE.Box3): [number, number, number] => {
+    const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+    const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+    const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+    return [overlapX, overlapY, overlapZ];
+};
+
 /** Collect recursively all items anchored in drop zones whose parent chain starts from `parentId`. */
 const getAnchoredDescendants = (
     parentId: string,
@@ -657,6 +734,7 @@ const isZoneOccupied = (
     excludeIds: string[],
     sceneItems?: Item[],
     zoneKey?: string,
+    targetZoneType?: string,
 ): boolean => {
     const expandedBox = entry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
     const slotKey = getDropZoneSlotKey(entry);
@@ -681,6 +759,32 @@ const isZoneOccupied = (
         const directOccupantId = zoneOccupants.get(zoneKey);
         if (directOccupantId && !excludedIdsSet.has(directOccupantId) && directOccupantId !== entry.parentId) {
             return true;
+        }
+    }
+
+    // Config-driven availability blockers:
+    // if an overlapping zone declares this incoming type as blocked,
+    // this zone is considered unavailable even without an occupant.
+    const incomingType = targetZoneType ?? entry.zone.acceptTypes[0];
+    if (incomingType) {
+        for (const [otherZoneKey, otherEntry] of dropZoneBoxes) {
+            if (otherZoneKey === zoneKey) continue;
+            if (excludedIdsSet.has(otherEntry.parentId)) continue;
+
+            const blockedTypes = otherEntry.zone.blocksAvailabilityForTypes;
+            if (!blockedTypes?.includes(incomingType)) continue;
+
+            const otherExpandedBox = otherEntry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
+            const [overlapX, overlapY, overlapZ] = getBoxOverlapSize(expandedBox, otherExpandedBox);
+            const minOverlap = otherEntry.zone.blocksAvailabilityMinOverlap ?? [0, 0, 0];
+            const hasSufficientOverlap =
+                overlapX > minOverlap[0] &&
+                overlapY > minOverlap[1] &&
+                overlapZ > minOverlap[2];
+
+            if (hasSufficientOverlap) {
+                return true;
+            }
         }
     }
 
@@ -855,7 +959,7 @@ const findAvailableZones = (
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
-        if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey)) continue;
+        if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey, zoneType)) continue;
 
         available.push({
             zoneKey,

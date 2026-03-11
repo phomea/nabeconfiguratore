@@ -38,7 +38,7 @@ export default function Scene3D() {
         })
     }, [scene])
     const { lightingPreset } = useCustomization();
-    const { items, movingItemId } = useItems();
+    const { items, movingItemId, lastEdit } = useItems();
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
     const controlsRef = useRef(null)
@@ -225,17 +225,31 @@ export default function Scene3D() {
         });
 
         return intersectionsFound;
-    }, [items, raycaster, sceneObjectsGroup]);
+    }, [items, raycaster, sceneObjectsGroup, lastEdit]);
 
 
 
     useFrame(() => {
+        const controls = controlsRef.current
+        if (!controls) return
+
+        // Perspective must remain frontal and slide on X/Y.
+        // Keep target.x/y aligned with camera.x/y to avoid residual tilt after ortho pan.
+        if (cameraType === "perspective") {
+            const c = controls.object.position
+            const t = controls.target
+            const eps = 0.0001
+            if (Math.abs(t.x - c.x) > eps || Math.abs(t.y - c.y) > eps) {
+                t.x = c.x
+                t.y = c.y
+                controls.update()
+            }
+        }
+
         if (cameraType === "orthographic") return; // non auto-fit in ortho perché confonde più che aiutare
         if (movingItemId) return;
         if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
         if (!shouldAutoFitRef.current) return;
-        const controls = controlsRef.current
-        if (!controls) return
 
 
         const targetZ = fixedCamera.current.z;
@@ -400,7 +414,6 @@ export default function Scene3D() {
                 maxDistance={6}
                 minDistance={1.5}
                 minZoom={100}
-                target={cameraType === "perspective" ? [0, 0, 0] : [0, 0, 0]}
 
                 touches={
                     {

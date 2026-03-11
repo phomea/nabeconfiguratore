@@ -37,23 +37,51 @@ function CameraManager() {
   const size = useThree((s) => s.size)
   const prevTypeRef = useRef(cameraType)
   const initializedRef = useRef(false)
+  const perspectiveViewRef = useRef(null)
+
+  const capturePerspectiveState = useCallback((camera, controls) => {
+    const fallbackTarget = new THREE.Vector3(camera.position.x, camera.position.y, 0)
+    const capturedTarget = controls?.target?.clone() ?? fallbackTarget
+    // Perspective is intended to stay frontal and slide along X/Y.
+    capturedTarget.x = camera.position.x
+    capturedTarget.y = camera.position.y
+
+    perspectiveViewRef.current = {
+      position: camera.position.clone(),
+      target: capturedTarget,
+      fov: camera.isPerspectiveCamera ? camera.fov : cameraConfig.perspective.fov,
+    }
+  }, [])
 
   // Set layers on initial camera
   useEffect(() => {
     if (initializedRef.current) return
     initializedRef.current = true
     const cam = get().camera
+    const controls = get().controls
     cam.layers.enable(0)
     cam.layers.enable(1)
     cam.layers.enable(10)
-  }, [get])
+    if (cam.isPerspectiveCamera) {
+      capturePerspectiveState(cam, controls)
+    }
+  }, [get, capturePerspectiveState])
 
   // Switch camera when type changes (skip initial)
   useEffect(() => {
     if (prevTypeRef.current === cameraType) return
+    const previousType = prevTypeRef.current
     prevTypeRef.current = cameraType
 
     const aspect = size.width / size.height
+    const currentCamera = get().camera
+    const controls = get().controls
+    if (currentCamera && previousType === 'perspective') {
+      capturePerspectiveState(currentCamera, controls)
+    }
+
+    const defaultTarget = new THREE.Vector3(0, 0, 0)
+    let nextTarget = defaultTarget.clone()
     let newCam
     if (cameraType === 'orthographic') {
       const { near, far, zoom, position } = cameraConfig.orthographic
@@ -62,19 +90,43 @@ function CameraManager() {
         size.height / 2, size.height / -2,
         near, far
       )
+      // Keep orthographic always front-facing and predictable.
       newCam.zoom = zoom
       newCam.position.set(...position)
+      newCam.lookAt(defaultTarget)
+      nextTarget.copy(defaultTarget)
     } else {
       const { fov, position } = cameraConfig.perspective
       newCam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 1000)
-      newCam.position.set(...position)
+      const view = perspectiveViewRef.current
+      if (view) {
+        newCam.position.copy(view.position)
+        if (typeof view.fov === 'number') newCam.fov = view.fov
+        const restoredTarget = view.target?.clone() ?? defaultTarget.clone()
+        // Keep perspective frontal even after ortho pan/zoom sessions.
+        restoredTarget.x = view.position.x
+        restoredTarget.y = view.position.y
+        nextTarget.copy(restoredTarget)
+        newCam.lookAt(nextTarget)
+      } else {
+        newCam.position.set(...position)
+        nextTarget.set(newCam.position.x, newCam.position.y, 0)
+        newCam.lookAt(nextTarget)
+      }
     }
     newCam.layers.enable(0)
     newCam.layers.enable(1)
     newCam.layers.enable(10)
     newCam.updateProjectionMatrix()
     set({ camera: newCam })
-  }, [cameraType, set, get, size])
+
+    // Re-attach controls state to the new camera and keep target continuity.
+    if (controls) {
+      controls.object = newCam
+      controls.target.copy(nextTarget)
+      controls.update()
+    }
+  }, [cameraType, set, get, size, capturePerspectiveState])
 
   return null
 }

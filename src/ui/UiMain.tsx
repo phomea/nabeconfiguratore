@@ -31,6 +31,8 @@ const UiMain = () => {
 
     const canShowSearch = !embed
     const canShowToolbar = !embed
+    const canShowCart = !embed
+    const canShowBottomBar = !embed;
 
     const showSearch = canShowSearch && (!isMobile || mobilePanels.search)
     const showToolbar = canShowToolbar && (!isMobile || mobilePanels.tools)
@@ -82,10 +84,19 @@ const UiMain = () => {
                 </div>
             )} */}
 
-            <Searchbar />
-            <Toolbar isVisible={showToolbar} />
-            <BottomBar showMainControls={showMainControls} showEditControls={showEditControls} />
-            <ItemsBar isVisible={showCart} />
+            {!embed && (
+                <>
+
+                    <Searchbar />
+
+                    <Toolbar isVisible={showToolbar} />
+                    <BottomBar showMainControls={showMainControls} showEditControls={showEditControls} />
+
+                    <ItemsBar isVisible={showCart} />
+
+                </>
+            )}
+
             {canShowDebug && <PerformanceDebugPanel />}
         </>
     );

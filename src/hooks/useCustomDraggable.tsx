@@ -26,7 +26,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const camera = useThree((s) => s.camera);
     const gl = useThree((s) => s.gl);
     const controls = useThree((s) => s.controls);
-    const { editItem, setMovingItemId, getItemType, items, setHoveredDropZoneKey } = useItems();
+    const { editItem, setMovingItemId, getItemType, items, setHoveredDropZoneKey, setLastEdit } = useItems();
     const { lightingPreset } = useCustomization();
     const isDragging = useRef(false);
     const overlapWith = useRef(null);
@@ -42,6 +42,10 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const raycaster = useRef(new THREE.Raycaster());
     const itemRef = useRef(item);
     const itemsRef = useRef(items);
+    const startCascadeColliderBoxes = useRef<Map<string, THREE.Box3>>(new Map());
+    const startCascadeDropZoneSnapshots = useRef<
+        Map<string, { box: THREE.Box3; parentPosition: [number, number, number] }>
+    >(new Map());
 
     useEffect(() => {
         itemRef.current = item;
@@ -82,7 +86,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (entry.parentId === activeItem.id) continue;
             if (!entry.zone.acceptTypes.includes(activeItem.zoneType)) continue;
 
-            if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey)) continue;
+            if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey, activeItem.zoneType)) continue;
 
             const expandedZone = entry.box.clone().expandByScalar(DROP_ZONE.hoverExpand);
             if (itemBox.intersectsBox(expandedZone)) {
@@ -96,6 +100,67 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             }
         }
         return bestZoneKey;
+    };
+
+    const collectCascadeDescendantIds = (parentId: string): Set<string> => {
+        const descendants = new Set<string>();
+        const queue: string[] = [parentId];
+
+        while (queue.length > 0) {
+            const currentParentId = queue.shift()!;
+            for (const [zoneKey, occupantId] of zoneOccupants) {
+                const entry = dropZoneBoxes.get(zoneKey);
+                if (!entry) continue;
+                if (entry.parentId !== currentParentId) continue;
+                if (!entry.zone.cascade) continue;
+                if (descendants.has(occupantId)) continue;
+                descendants.add(occupantId);
+                queue.push(occupantId);
+            }
+        }
+
+        return descendants;
+    };
+
+    const captureDragSnapshot = (activeItemId: string) => {
+        startCascadeColliderBoxes.current.clear();
+        startCascadeDropZoneSnapshots.current.clear();
+
+        const descendants = collectCascadeDescendantIds(activeItemId);
+
+        for (const descendantId of descendants) {
+            const box = colliderBoxes.get(descendantId);
+            if (box) {
+                startCascadeColliderBoxes.current.set(descendantId, box.clone());
+            }
+        }
+
+        for (const [zoneKey, entry] of dropZoneBoxes) {
+            if (!descendants.has(entry.parentId)) continue;
+            startCascadeDropZoneSnapshots.current.set(zoneKey, {
+                box: entry.box.clone(),
+                parentPosition: [
+                    entry.parentPosition[0],
+                    entry.parentPosition[1],
+                    entry.parentPosition[2],
+                ],
+            });
+        }
+    };
+
+    const restoreDragSnapshot = (activeItemId: string) => {
+        colliderBoxes.set(activeItemId, startColliderBox.current.clone());
+
+        for (const [descendantId, box] of startCascadeColliderBoxes.current) {
+            colliderBoxes.set(descendantId, box.clone());
+        }
+
+        for (const [zoneKey, snapshot] of startCascadeDropZoneSnapshots.current) {
+            const entry = dropZoneBoxes.get(zoneKey);
+            if (!entry) continue;
+            entry.box.copy(snapshot.box);
+            entry.parentPosition = [...snapshot.parentPosition];
+        }
     };
 
     useEffect(() => {
@@ -177,8 +242,12 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             isDragging.current = false;
             document.body.style.cursor = "default";
             const activeItem = itemRef.current;
+            const releasePos: [number, number, number] = [
+                object.current.position.x,
+                object.current.position.y,
+                object.current.position.z,
+            ];
 
-            setMovingItemId?.(null);
             setHoveredDropZoneKey?.(null);
 
             if (controls) (controls as any).enabled = true;
@@ -187,6 +256,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                 const hoveredZoneKey = findOverlappingDropZone();
                 const fallbackZoneKey = activeItem.movementMode === "zone-locked" ? originalZoneKey.current : null;
                 const targetZoneKey = hoveredZoneKey ?? fallbackZoneKey;
+                const isFallbackSnapBack = !hoveredZoneKey && !!fallbackZoneKey && targetZoneKey === fallbackZoneKey;
 
                 // Clear old zone occupancy for this item
                 const occupiedZoneKeys = [...zoneOccupants.entries()]
@@ -206,17 +276,36 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                         ];
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
                         zoneOccupants.set(targetZoneKey, activeItem.id!);
-                        editItem(activeItem.id, { position: snapPos });
+                        editItem(activeItem.id, { position: snapPos }, true, { previousPosition: releasePos });
+                        // Force a final snap commit on next frame to prevent stale UI/helper anchors
+                        // if any in-flight drag updates land after pointer-up.
+                        requestAnimationFrame(() => {
+                            editItem(activeItem.id, { position: snapPos }, true, { previousPosition: snapPos });
+                        });
+                        if (isFallbackSnapBack) {
+                            requestAnimationFrame(() => {
+                                restoreDragSnapshot(activeItem.id);
+                                setLastEdit((prev) => prev + 1);
+                            });
+                        }
                         // setLastEdit((prev) => prev + 1);
                     } else if (activeItem.movementMode === "zone-locked") {
                         // Fallback safety: keep logical and visual position aligned.
                         object.current.position.set(...originalPosition.current);
-                        editItem(activeItem.id, { position: [...originalPosition.current] });
+                        editItem(activeItem.id, { position: [...originalPosition.current] }, true, { previousPosition: releasePos });
+                        requestAnimationFrame(() => {
+                            restoreDragSnapshot(activeItem.id);
+                            setLastEdit((prev) => prev + 1);
+                        });
                     }
                 } else if (activeItem.movementMode === "zone-locked") {
                     // Not over a valid zone: return to original position
                     object.current.position.set(...originalPosition.current);
-                    editItem(activeItem.id, { position: [...originalPosition.current] });
+                    editItem(activeItem.id, { position: [...originalPosition.current] }, true, { previousPosition: releasePos });
+                    requestAnimationFrame(() => {
+                        restoreDragSnapshot(activeItem.id);
+                        setLastEdit((prev) => prev + 1);
+                    });
                     // setLastEdit((prev) => prev + 1);
                 } else {
                     // Free movement: snap to grid
@@ -225,10 +314,11 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     const newY = snapToGrid(object.current.position.y, snaps![1]);
                     const newZ = snapToGrid(object.current.position.z, snaps![2] ?? 1);
                     object.current.position.set(newX, newY, newZ);
-                    editItem(activeItem.id, { position: [newX, newY, newZ] });
+                    editItem(activeItem.id, { position: [newX, newY, newZ] }, true, { previousPosition: releasePos });
                     // setLastEdit((prev) => prev + 1);
                 }
             }
+            setMovingItemId?.(null);
             hasMoved.current = false;
         };
 
@@ -239,7 +329,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
         };
-    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId]);
+    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit]);
 
     const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
         if (!object.current || isViewOnly(lightingPreset)) return;
@@ -272,6 +362,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         startMouse.current.copy(point);
         startPos.current.copy(object.current.position);
         startColliderBox.current.copy(colliderBoxes.get(activeItem.id)!);
+        captureDragSnapshot(activeItem.id);
 
         isDragging.current = true;
         hasMoved.current = false;

@@ -57,6 +57,8 @@ export const availableItems: Item[] = [
             offset: [0, 0.84, 0.01],
             scale: [0, 0.95, 0.001],
             acceptTypes: ["expansion"],
+            blocksAvailabilityForTypes: ["expansion-80"],
+            blocksAvailabilityMinOverlap: [0.08, 0, 0],
           },
           // {
           //   direction: "cubo-top-left-expansion",
@@ -192,6 +194,8 @@ export const availableItems: Item[] = [
             offset: [0, 0.84, 0.01],
             scale: [0, 0.95, 0.001],
             acceptTypes: ["expansion-80"],
+            blocksAvailabilityForTypes: ["expansion"],
+            blocksAvailabilityMinOverlap: [0.08, 0, 0],
           },
           // {
           //   direction: "cubo-top-left-expansion",
@@ -699,6 +703,8 @@ export const availableItems: Item[] = [
             offset: [0, -0.84, 0.01],
             scale: [0, 0.78, 0.001],
             acceptTypes: ["cubo"],
+            blocksAvailabilityForTypes: ["cubo-80"],
+            blocksAvailabilityMinOverlap: [0.08, 0, 0],
           },
           {
             direction: "expansion-bottom-left-cubo",
@@ -896,6 +902,8 @@ export const availableItems: Item[] = [
             offset: [0, -0.84, 0.01],
             scale: [0, 0.78, 0.001],
             acceptTypes: ["cubo-80"],
+            blocksAvailabilityForTypes: ["cubo"],
+            blocksAvailabilityMinOverlap: [0.08, 0, 0],
           },
           {
             direction: "expansion-bottom-left-cubo",
