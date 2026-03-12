@@ -133,15 +133,15 @@ function CameraManager() {
 
 
 function App() {
-  const { init, onWindowMessage } = useWindowMessages()
+  const { onWindowMessage } = useWindowMessages()
   const { profile: performanceProfile } = usePerformanceDebug()
 
 
 
 
-  useEffect(() => {
-    init()
-  }, [init])
+  // useEffect(() => {
+  //   init()
+  // }, [init])
 
   const { movingObject, setMovingObject, lightingPreset } = useCustomization()
   const { addItem, editItem, items, updateSelectedItems } = useItems()
