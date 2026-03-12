@@ -28,11 +28,12 @@ document.location.search.replace(/\??(?:([^=]+)=([^&]*)&?)/g, function () {
 
 createRoot(document.getElementById('root')).render(
   // <StrictMode>
-  <PreloadContext>
-    <CustomizationProvider>
-      <ControlsProvider>
-        <CameraProvider>
-          <ItemsProvider>
+
+  <CustomizationProvider>
+    <ControlsProvider>
+      <CameraProvider>
+        <ItemsProvider>
+          <PreloadContext>
             <PerformanceDebugProvider>
               {/* <App /> */}
               {/* <MatrixProvider>  */}
@@ -63,10 +64,11 @@ createRoot(document.getElementById('root')).render(
               </div>
             </div> */}
             {/* </MatrixProvider> */}
-          </ItemsProvider>
-        </CameraProvider>
-      </ControlsProvider>
-    </CustomizationProvider>
-  </PreloadContext>
+          </PreloadContext>
+        </ItemsProvider>
+      </CameraProvider>
+    </ControlsProvider>
+  </CustomizationProvider>
+
   // </StrictMode>
 )

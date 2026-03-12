@@ -9,7 +9,7 @@ import { useGLTF, useProgress, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import React from "react";
-import { availableItems } from "../config/availableItems";
+import { availableItems as internalAvailableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
 
 export type { Item } from "../types/Item";
@@ -17,6 +17,8 @@ export type { Item } from "../types/Item";
 
 
 type ItemsContextType = {
+    availableItems: Item[];
+    setAvailableItems: React.Dispatch<React.SetStateAction<Item[]>>;
     items: Item[];
     prevState: Array<Item[] | null>;
 
@@ -121,6 +123,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [items, setItems] = React.useState<Item[]>(buildInitialScene);
     const [selectedItems, setSelectedItems] = React.useState<string[]>([]);
     const [lastEdit, setLastEdit] = React.useState<number>(Date.now());
+    const [availableItems, setAvailableItems] = React.useState<Item[]>(internalAvailableItems);
 
     // const { active, loaded, total } = useProgress()
 
@@ -175,7 +178,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             invalidate();
         }, 1000);
 
-    }, [availableItems]);
+    }, []);
 
 
     const undo = React.useCallback(() => {
@@ -558,6 +561,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const contextValue = React.useMemo(() => ({
         items, setItems, addItem, editItem,
         getAvailableItems: () => availableItems,
+        setAvailableItems,
         selectedItems, setSelectedItems, updateSelectedItems,
         groupItems, ungroupItems, removeItem, updateItems,
         lastEdit, setLastEdit,
@@ -981,6 +985,9 @@ const computeBoundingBox = (
     shrinkY = COLLISION.shrink.y,
     shrinkZ = COLLISION.shrink.z,
 ) => {
+    // Keep world transforms in sync when objects are positioned imperatively
+    // (e.g. right after insertion) so the first bbox is not computed at origin.
+    object.updateWorldMatrix(true, false);
     const box = new THREE.Box3().setFromObject(object);
     const size = new THREE.Vector3();
     box.getSize(size);

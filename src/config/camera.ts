@@ -4,7 +4,7 @@ export const cameraConfig = {
   defaultType: "perspective",
 
   perspective: {
-    position: [-2, 1, 1],
+    position: [0.4, 1, 1],
     fov: 50,
   },
   orthographic: {

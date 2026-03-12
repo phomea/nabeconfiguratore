@@ -8,10 +8,14 @@ const useWindowMessages = () => {
 
     const sendWindowMessage = useCallback((type: string, payload: unknown) => {
         window.parent.postMessage({ type, payload }, "*");
+
     }, []);
 
     const on = useCallback((type: string, callback: WindowMessageCallback) => {
         callbacksRef.current[type] = callback;
+    }, []);
+    const off = useCallback((type: string) => {
+        delete callbacksRef.current[type];
     }, []);
 
     const init = useCallback(() => {
@@ -51,7 +55,7 @@ const useWindowMessages = () => {
             }
         };
 
-        sendWindowMessage("configurator:ready", { timestamp: Date.now() });
+        // sendWindowMessage("configurator:ready", { timestamp: Date.now() });
         window.addEventListener("message", handleHealth);
 
         return () => {

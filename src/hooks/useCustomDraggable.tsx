@@ -10,7 +10,9 @@ import { useCustomization } from "../context/CustomizationContext";
 import { useThree } from "@react-three/fiber";
 
 const snapToGrid = (value: number, snap: number) =>
-    Math.round(value / snap) * snap;
+    (!Number.isFinite(snap) || Math.abs(snap) < 1e-8)
+        ? value
+        : Math.round(value / snap) * snap;
 
 const DRAG_START_THRESHOLD_PX = 2;
 const DRAG_MIN_WORLD_DELTA = 0.00001;

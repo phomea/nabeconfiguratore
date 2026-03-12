@@ -9,7 +9,9 @@ import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
 import { useEffect } from "react";
 import { useGLTF } from "@react-three/drei";
+import { useItems } from "./ItemsContext";
 import { useLoader } from "@react-three/fiber";
+import useWindowMessages from "../hooks/useWindowMessages";
 
 const Loading = ({ text = "Loading..." }) => {
     return (
@@ -30,6 +32,31 @@ export const PreloadContext = ({ children }) => {
     const [initialPreload, setInitialPreload] = React.useState(false);
     const loadScene3D = () => import('../Scene3D')
 
+    const { setAvailableItems } = useItems();
+    const embed = window.$_GET['embed'] === 'true';
+
+    const [initDone, setInitDone] = React.useState(false);
+
+    const { init, onWindowMessage, sendWindowMessage } = useWindowMessages();
+
+    useEffect(() => {
+        if (initDone) {
+            sendWindowMessage("configurator:ready", { timestamp: Date.now() });
+        }
+    }, [initDone]);
+
+    useEffect(() => {
+        init()
+        if (embed) {
+            onWindowMessage("setAvailableItems", (payload) => {
+                setAvailableItems(payload.items);
+                setInitDone(true);
+            });
+            sendWindowMessage("configurator:init", { timestamp: Date.now() });
+        } else {
+            setInitDone(true);
+        }
+    }, []);
 
     useEffect(() => {
         loadScene3D();
@@ -64,6 +91,7 @@ export const PreloadContext = ({ children }) => {
 
     useEffect(() => {
         if (initialPreload) return;
+        if (!initDone) return;
         if (!active && total > 0 && loaded === total) {
             setInitialPreload(true);
         }
