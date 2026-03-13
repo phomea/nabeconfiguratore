@@ -41,21 +41,49 @@ export type DropZone = {
   cascade?: boolean;
 };
 
+export type ItemMetaValue =
+  | string
+  | number
+  | boolean
+  | null
+  | ItemMetaValue[]
+  | { [key: string]: ItemMetaValue };
+
+export type ItemMeta = Record<string, ItemMetaValue>;
+
+export type ItemBehaviorType =
+  | "addItem"
+  | "checkCollision"
+  | "checkHelper"
+  | "moveItem"
+  | "initialPosition"
+  | "snapToHelper"
+  | "showDistances"
+  | "avoidCollision"
+  | "addMeta"
+  | (string & {});
+
+export type ItemBehaviorRules = {
+  targets: string[];
+  position?: [number, number, number];
+  offset?: [number, number, number];
+  axis?: "x" | "y" | "z";
+  scale?: [number, number, number];
+  index?: number;
+  key?: string;
+  onSuccess?: ItemMetaValue;
+  onFail?: ItemMetaValue;
+  [key: string]: unknown;
+};
+
 export type IItemBehavior = {
   passed?: boolean;
-  type: string;
+  type: ItemBehaviorType;
   label?: string;
   content?: {
     connectedInfo: string;
   };
-  rules: {
-    targets: string[];
-    position?: [number, number, number];
-    offset?: [number, number, number];
-    axis?: "x" | "y" | "z";
-    scale?: [number, number, number];
-    index?: number;
-  };
+  rules: ItemBehaviorRules;
   items?: Partial<Item>[];
 };
 
@@ -69,7 +97,7 @@ export type Item = {
   variants?: Partial<Item>[];
 
   menuVisibility?: ItemMenuVisibility;
-  hideFromCart?: boolean;
+  meta?: ItemMeta;
 
   transformIndex?: number;
   transforms?: ItemTransform[];

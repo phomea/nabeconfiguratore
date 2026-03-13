@@ -8,6 +8,7 @@ import {
 import { useMemo, useState } from "react";
 
 import Lineicons from "@lineiconshq/react-lineicons"
+import { Item } from "../types/Item";
 import { useItems } from "../context/ItemsContext";
 
 type ItemsBarProps = {
@@ -26,7 +27,9 @@ const ItemsBar = ({ isVisible = true }: ItemsBarProps) => {
         const getListFrom = (items: Partial<Item>[]): Partial<Item>[] => {
             let list: Partial<Item>[] = [];
             items.forEach(item => {
-                if (item.model && item.type !== "object" && !item.hideFromCart) {
+                const isVisible = item.meta?.visible !== false;
+                const isInCart = item.meta?.inCart !== false;
+                if (item.model && item.type !== "object" && isVisible && isInCart) {
                     list.push(item);
                 }
                 if (item.items && item.type === "object") {

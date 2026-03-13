@@ -148,14 +148,14 @@ export const availableItems: Item[] = [
             name: "Connettore 60cm",
             model: "connettore60",
             position: [0.025, 0.312, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
           {
             id: "16",
             name: "Connettore 60cm",
             model: "connettore60",
             position: [0.025, 0.648, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
         ],
       },
@@ -290,12 +290,15 @@ export const availableItems: Item[] = [
     ],
     behaviors: [
       {
-        type: "hideGroupItem",
+        type: "addMeta",
         rules: {
           targets: ["spalliera-base"],
           position: [0, 0, 0],
           offset: [0.01, 0, 0],
           index: 0,
+          key: "visible",
+          onSuccess: false,
+          onFail: true,
         },
       },
       {
@@ -327,7 +330,7 @@ export const availableItems: Item[] = [
 
   //   behaviors: [
   //     {
-  //       type: "hideGroupItem",
+  //       type: "addMeta",
   //       rules: {
   //         targets: ["spalliera-base"],
   //         position: [0, 0, 0],
@@ -478,7 +481,7 @@ export const availableItems: Item[] = [
 
   //   behaviors: [
   //     {
-  //       type: "hideGroupItem",
+  //       type: "addMeta",
   //       rules: {
   //         targets: ["spalliera-base"],
   //         position: [0, 0, 0],
@@ -831,14 +834,14 @@ export const availableItems: Item[] = [
             name: "Mensola 60",
             model: "connettore60",
             position: [0.025, 0.055, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
           {
             id: "2",
             name: "Mensola 60",
             model: "connettore60",
             position: [0.025, 0.875, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
         ],
       },
@@ -1043,26 +1046,29 @@ export const availableItems: Item[] = [
             name: "Mensola 60",
             model: "connettore80",
             position: [0.025, 0.055, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
           {
             id: "2",
             name: "Mensola 60",
             model: "connettore80",
             position: [0.025, 0.875, 0],
-            hideFromCart: true,
+            meta: { inCart: false },
           },
         ],
       },
     ],
     behaviors: [
       {
-        type: "hideGroupItem",
+        type: "addMeta",
         rules: {
           targets: ["spalliera", "spalliera-b"],
           position: [0, 0, 0],
           offset: [0.01, 0, 0],
           index: 0,
+          key: "visible",
+          onSuccess: false,
+          onFail: true,
         },
       },
       // {
@@ -1094,12 +1100,27 @@ export const availableItems: Item[] = [
     showQuotes: false,
     behaviors: [
       {
-        type: "hideGroupItem",
+        type: "addMeta",
         rules: {
           targets: ["spalliera-b", "spalliera-base", "spalliera"],
           position: [0, 0, 0],
           offset: [0.01, 0, 0],
           index: 0,
+          key: "visible",
+          onSuccess: false,
+          onFail: true,
+        },
+      },
+      {
+        type: "addMeta",
+        rules: {
+          targets: ["spalliera-b", "spalliera-base", "spalliera"],
+          position: [0.825, 0, 0],
+          offset: [0.01, 0, 0],
+          index: 1,
+          key: "visible",
+          onSuccess: false,
+          onFail: true,
         },
       },
     ],

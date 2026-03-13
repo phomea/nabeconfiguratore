@@ -95,6 +95,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
   }, [item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
 
   const box = colliderBoxes.get(item.id);
+  const hasBBoxCenter = !!box;
   const centerOfBBox = useMemo(() => {
     if (box) {
       const center = new THREE.Vector3();
@@ -159,12 +160,12 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Suspense>
       )}
 
-      {item.variants?.length && !item.variantLocked && (
+      {item.variants?.length && !item.variantLocked && hasBBoxCenter && (
         <Billboard
           position={[
-            centerOfBBox ? centerOfBBox[0] : item.position[0],
-            centerOfBBox ? centerOfBBox[1] : item.position[1],
-            centerOfBBox ? centerOfBBox[2] * 2 + UI.controlsZOffset : item.position[2] + UI.controlsZOffset,
+            centerOfBBox[0],
+            centerOfBBox[1],
+            centerOfBBox[2] * 2 + UI.controlsZOffset,
           ]}
 
 

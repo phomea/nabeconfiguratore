@@ -14,7 +14,7 @@ import DropZoneHelper from "./DropZoneHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
-import { Item } from "../types/Item";
+import { Item, ItemMeta, ItemMetaValue } from "../types/Item";
 import { isViewOnly } from "../config/lighting";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
@@ -314,6 +314,8 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     if (!item.behaviors) return;
     const results = [];
     const e = [];
+    const addMetaSelfUpdates: Record<string, ItemMetaValue> = {};
+    const addMetaChildUpdates = new Map<number, Record<string, ItemMetaValue>>();
 
     const behaviorsToProcess = item.behaviors.filter(b => b.type !== "initialPosition" || (b.type === "initialPosition" && !b.passed));
     const initialPositionBehaviors = item.behaviors.find(b => b.type === "initialPosition" && !b.passed);
@@ -360,14 +362,20 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
       }
 
 
-      if (behavior.type === "hideGroupItem") {
+      if (behavior.type === "addMeta") {
         const result = processBehavior(behavior, colliderBoxes);
-        editItem(item.id, {
-          items: item.items?.map((item, index) => index == behavior.rules.index ? {
-            ...item,
-            hideFromCart: !!result
-          } : item)
-        }, false);
+        const metaKey = behavior.rules.key;
+        const nextValue = result ? behavior.rules.onSuccess : behavior.rules.onFail;
+
+        if (typeof metaKey === "string" && metaKey.length > 0 && nextValue !== undefined) {
+          if (typeof behavior.rules.index === "number") {
+            const existingChildUpdates = addMetaChildUpdates.get(behavior.rules.index) ?? {};
+            existingChildUpdates[metaKey] = nextValue as ItemMetaValue;
+            addMetaChildUpdates.set(behavior.rules.index, existingChildUpdates);
+          } else {
+            addMetaSelfUpdates[metaKey] = nextValue as ItemMetaValue;
+          }
+        }
       }
 
 
@@ -384,6 +392,54 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         }
       }
     });
+
+    let selfMetaChanged = false;
+    let mergedSelfMeta: ItemMeta | undefined = item.meta;
+    const selfMetaEntries = Object.entries(addMetaSelfUpdates);
+    if (selfMetaEntries.length > 0) {
+      const nextMeta = { ...(item.meta ?? {}) } as ItemMeta;
+      for (const [metaKey, metaValue] of selfMetaEntries) {
+        if (Object.is(nextMeta[metaKey], metaValue)) continue;
+        nextMeta[metaKey] = metaValue;
+        selfMetaChanged = true;
+      }
+      if (selfMetaChanged) {
+        mergedSelfMeta = nextMeta;
+      }
+    }
+
+    let childMetaChanged = false;
+    let updatedGroupItems = item.items;
+    if (addMetaChildUpdates.size > 0 && item.items?.length) {
+      updatedGroupItems = item.items.map((child, childIndex) => {
+        const childMetaUpdates = addMetaChildUpdates.get(childIndex);
+        if (!childMetaUpdates) return child;
+
+        const nextChildMeta = { ...(child.meta ?? {}) } as ItemMeta;
+        let didChildChange = false;
+
+        for (const [metaKey, metaValue] of Object.entries(childMetaUpdates)) {
+          if (Object.is(nextChildMeta[metaKey], metaValue)) continue;
+          nextChildMeta[metaKey] = metaValue;
+          didChildChange = true;
+        }
+
+        if (!didChildChange) return child;
+        childMetaChanged = true;
+
+        return {
+          ...child,
+          meta: nextChildMeta
+        };
+      });
+    }
+
+    if (selfMetaChanged || childMetaChanged) {
+      editItem(item.id, {
+        ...(selfMetaChanged ? { meta: mergedSelfMeta } : {}),
+        ...(childMetaChanged ? { items: updatedGroupItems } : {})
+      }, false);
+    }
 
     setErrors(e);
     setProcessedBehaviors(results);
@@ -454,7 +510,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                 color={color}
                 origin={item.position}
                 createColliderBox={false}
-                visible={item.hideFromCart ? false : true}
+                visible={movingItemId ? true : child.meta?.visible !== false}
               />
             ))}
 
@@ -468,6 +524,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             position={child.position}
             color={color}
             origin={item.position}
+            visible={movingItemId ? true : child.meta?.visible !== false}
           />
         ))}
 
