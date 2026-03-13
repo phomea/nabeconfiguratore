@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { Billboard, Html } from "@react-three/drei";
+import { Billboard, Edges, Html } from "@react-three/drei";
 import { COLORS, UI } from "../config/config";
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
@@ -49,6 +49,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     isItemEditable,
     objectEditModeParentId,
     snapItemToZone,
+    hoveredDropZoneKey,
   } = useItems();
 
   const { onPointerDown } = useCustomDraggable({
@@ -108,7 +109,19 @@ const MovingItem = ({ item }: MovingItemProps) => {
     if (!isObjectEditModeActive || !objectEditScopeIds || !item.id) return false;
     return !objectEditScopeIds.has(item.id);
   }, [isObjectEditModeActive, objectEditScopeIds, item.id]);
-  const sceneDisplayOpacity = isOutOfObjectEditScope ? 0.25 : 1;
+  const movingScopeIds = useMemo(() => {
+    if (!movingItemId) return null;
+    const scopeIds = new Set<string>([movingItemId]);
+    getCascadeDescendantIds(movingItemId).forEach((id) => scopeIds.add(id));
+    return scopeIds;
+  }, [movingItemId, getCascadeDescendantIds, lastEdit]);
+  const isOutOfMovingScope = useMemo(() => {
+    if (!movingItemId || !movingScopeIds || !item.id) return false;
+    return !movingScopeIds.has(item.id);
+  }, [movingItemId, movingScopeIds, item.id]);
+  const objectEditOpacity = isOutOfObjectEditScope ? 0.25 : 1;
+  const movingOpacity = isOutOfMovingScope ? 0.55 : 1;
+  const sceneDisplayOpacity = Math.min(objectEditOpacity, movingOpacity);
 
   const handlePointerDown = (e) => {
     clickDownPos.current = { x: e.clientX, y: e.clientY };
@@ -215,6 +228,32 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   const box = colliderBoxes.get(item.id);
   const hasBBoxCenter = !!box;
+  const isMovingThisItem = movingItemId === item.id;
+  const isOverValidDropZone = isMovingThisItem && !!hoveredDropZoneKey;
+  const isZoneLockedWithoutValidDropZone =
+    isMovingThisItem && item.movementMode === "zone-locked" && !hoveredDropZoneKey;
+  const selectionBoxColor = isOverValidDropZone
+    ? COLORS.dropZone.hovered
+    : isZoneLockedWithoutValidDropZone
+      ? COLORS.itemState.error
+      : COLORS.itemState.changing;
+  const showSelectionBox = (item.selected || isMovingThisItem);
+  const selectedBBox = useMemo(() => {
+    if (!box) return null;
+
+    const expanded = box.clone().expandByScalar(0.002);
+    const center = expanded.getCenter(new THREE.Vector3());
+    const size = expanded.getSize(new THREE.Vector3());
+
+    return {
+      position: [center.x, center.y, center.z] as [number, number, number],
+      size: [
+        Math.max(size.x, 0.001),
+        Math.max(size.y, 0.001),
+        Math.max(size.z, 0.001),
+      ] as [number, number, number],
+    };
+  }, [box, item.position[0], item.position[1], item.position[2], lastEdit]);
   const centerOfBBox = useMemo(() => {
     if (box) {
       const center = new THREE.Vector3();
@@ -269,6 +308,29 @@ const MovingItem = ({ item }: MovingItemProps) => {
         >
           <boxGeometry args={interactionProxy.size} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
+      {showSelectionBox && selectedBBox && (
+        <mesh
+          position={selectedBBox.position}
+          raycast={() => null}
+          userData={{ excludeFromBounds: true }}
+          renderOrder={200}
+        >
+          <boxGeometry args={selectedBBox.size} />
+          <meshBasicMaterial
+            color={selectionBoxColor}
+            transparent
+            opacity={0.15 * sceneDisplayOpacity}
+            depthWrite={false}
+          />
+          <Edges
+            color={selectionBoxColor}
+            threshold={10}
+            linewidth={1.5}
+            renderOrder={201}
+          />
         </mesh>
       )}
 

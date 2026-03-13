@@ -49,9 +49,9 @@ export default function Scene3D() {
     } = useItems();
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
+    const [orbitMaxDistance, setOrbitMaxDistance] = useState(6)
     const controlsRef = useRef(null)
-    const shouldAutoFitRef = useRef(true)
-    const controlsCleanupRef = useRef(null)
+    const prevItemIdsRef = useRef(new Set())
     const objectEditCameraSnapshotRef = useRef(null)
     const objectEditPrevStateRef = useRef({ active: false, parentId: null })
     const objectEditTransitionRef = useRef({
@@ -66,7 +66,6 @@ export default function Scene3D() {
         toZoom: 1,
         onComplete: null,
     })
-    const fixedCamera = useRef(new THREE.Vector3(-1, 1, 3))
     const excludeLayerMask = useMemo(() => {
         const mask = new THREE.Layers()
         mask.set(10)
@@ -196,42 +195,87 @@ export default function Scene3D() {
     }, [roomDimensions, sceneObjectsGroup, items, computeSceneBounds]);
 
     useEffect(() => {
-        if (movingItemId) return
         const boxSize = sceneBox.getSize(new THREE.Vector3())
-        fixedCamera.current = new THREE.Vector3(-1, 1, Math.max(boxSize.x, boxSize.y, boxSize.z, 3))
-        shouldAutoFitRef.current = true
-    }, [sceneBox, movingItemId]);
+        const sceneSpan = Math.max(boxSize.x, boxSize.y, boxSize.z, 3)
+        const nextMaxDistance = Math.max(6, sceneSpan * 2)
+        setOrbitMaxDistance((prev) => (Math.abs(prev - nextMaxDistance) < 0.001 ? prev : nextMaxDistance))
+    }, [sceneBox])
 
     const setControlsRef = useCallback((node) => {
-        if (controlsCleanupRef.current) {
-            controlsCleanupRef.current()
-            controlsCleanupRef.current = null
-        }
-
         controlsRef.current = node
         if (!node) return
 
         // Register controls on R3F store so drag handlers can access them
         set({ controls: node })
-
-        const handleControlStart = () => {
-            shouldAutoFitRef.current = false
-        }
-
-        node.addEventListener("start", handleControlStart)
-        controlsCleanupRef.current = () => {
-            node.removeEventListener("start", handleControlStart)
-        }
     }, [set])
 
-    useEffect(() => {
-        return () => {
-            if (controlsCleanupRef.current) {
-                controlsCleanupRef.current()
-                controlsCleanupRef.current = null
-            }
+    const centerCameraOnItem = useCallback((itemId, animated = true) => {
+        const controls = controlsRef.current
+        if (!controls) return
+        if (objectEditTransitionRef.current.active) return
+
+        const targetItem = items.find((sceneItem) => sceneItem.id === itemId)
+        if (!targetItem) return
+
+        const collider = colliderBoxes.get(itemId)
+        const center = collider
+            ? collider.getCenter(new THREE.Vector3())
+            : new THREE.Vector3(targetItem.position[0], targetItem.position[1], targetItem.position[2])
+
+        const nextPose = {
+            position: new THREE.Vector3(center.x, center.y, controls.object.position.z),
+            target: new THREE.Vector3(center.x, center.y, controls.target.z),
+            zoom: controls.object.isOrthographicCamera ? controls.object.zoom : undefined,
         }
-    }, [])
+
+        if (!animated) {
+            controls.object.position.copy(nextPose.position)
+            controls.target.copy(nextPose.target)
+            if (controls.object.isOrthographicCamera && typeof nextPose.zoom === "number") {
+                controls.object.zoom = nextPose.zoom
+                controls.object.updateProjectionMatrix()
+            }
+            controls.update()
+            invalidate()
+            return
+        }
+
+        startObjectEditCameraTransition(controls, nextPose, 320, () => {
+            controls.update()
+        })
+    }, [items, invalidate, startObjectEditCameraTransition])
+
+    useEffect(() => {
+        const currentIds = new Set(items.map((sceneItem) => sceneItem.id).filter(Boolean))
+        const prevIds = prevItemIdsRef.current
+
+        if (prevIds.size === 0) {
+            prevItemIdsRef.current = currentIds
+            return
+        }
+
+        const addedIds = []
+        currentIds.forEach((id) => {
+            if (!prevIds.has(id)) {
+                addedIds.push(id)
+            }
+        })
+        let removedCount = 0
+        prevIds.forEach((id) => {
+            if (!currentIds.has(id)) {
+                removedCount += 1
+            }
+        })
+
+        prevItemIdsRef.current = currentIds
+
+        if (movingItemId || isObjectEditModeActive) return
+        if (addedIds.length !== 1 || removedCount !== 0) return
+
+        requestAnimationFrame(() => {
+            centerCameraOnItem(addedIds[0], true)
+        })
+    }, [items, movingItemId, isObjectEditModeActive, centerCameraOnItem])
 
     useEffect(() => {
         const controls = controlsRef.current
@@ -253,7 +297,6 @@ export default function Scene3D() {
             }
 
             controls.enabled = false
-            shouldAutoFitRef.current = false
             const nextPose = computeObjectEditCameraPose(controls, bounds)
             startObjectEditCameraTransition(controls, nextPose, 480, () => {
                 controls.enabled = false
@@ -431,52 +474,6 @@ export default function Scene3D() {
                 controls.update()
             }
         }
-
-        if (cameraType === "orthographic") return; // non auto-fit in ortho perché confonde più che aiutare
-        if (movingItemId) return;
-        if (lightingPreset !== "none") return; // se siamo in modalità senza illuminazione, non blocchiamo il target
-        if (!shouldAutoFitRef.current) return;
-
-
-        const targetZ = fixedCamera.current.z;
-        const epsilon = 0.0001;
-
-        const t = controls.target
-        const c = controls.object.position
-
-        // const newx = t.x - bboxScene.current.getCenter(new THREE.Vector3()).x
-        // const newy = t.y - bboxScene.current.getCenter(new THREE.Vector3()).y
-
-
-        // let newZ = Math.round(c.z) * 100 / 100;
-        // if (Math.round(fixedCamera.current.z) * 100 / 100 > newZ) {
-        //     newZ = Math.round((c.z + 0.01) * 100) / 100
-        // } else if (Math.round(fixedCamera.current.z) * 100 / 100 < newZ) {
-        //     newZ = Math.round((c.z - 0.01) * 100) / 100
-        // }
-        // c.set(c.x, c.y, newZ)
-        // c.set(c.x, c.y, c.z)
-        // consenti il pan solo lungo X
-
-        // t.set(c.x, c.y, t.z)
-
-
-
-        const dz = targetZ - c.z;
-        if (Math.abs(dz) < epsilon) {
-            c.z = targetZ;
-            shouldAutoFitRef.current = false;
-        } else {
-            // interpolazione dolce verso targetZ
-            const lerpFactor = 0.1; // 0.05–0.2 a seconda di quanto "veloce" lo vuoi
-            c.z = c.z + dz * lerpFactor;
-        }
-
-        // t.set(c.x / 3 * 2, c.y / 2, t.z)
-
-        t.set(c.x, c.y, t.z);
-
-        controls.update()
     })
 
     return (
@@ -597,7 +594,7 @@ export default function Scene3D() {
                 maxPolarAngle={Math.PI / 2}
                 minAzimuthAngle={-Math.PI / 6}
                 maxAzimuthAngle={Math.PI / 6}
-                maxDistance={6}
+                maxDistance={orbitMaxDistance}
                 minDistance={1.5}
                 minZoom={100}
 
