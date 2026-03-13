@@ -1,0 +1,241 @@
+import React, { createContext, useContext, useEffect, useRef } from "react";
+
+import { INBOUND, OUTBOUND } from "../messaging";
+import type { InboundPayloads, OutboundPayloads } from "../messaging";
+import type { Item } from "../types/Item";
+import { useCameraContext } from "./CameraContext";
+import { useCustomization } from "./CustomizationContext";
+import { useItems } from "./ItemsContext";
+import useWindowMessages from "../hooks/useWindowMessages";
+
+// ── Context type ───────────────────────────────────────────────
+interface WindowMessageContextType {
+    send: <K extends keyof OutboundPayloads>(type: K, payload: OutboundPayloads[K]) => void;
+    on: <K extends keyof InboundPayloads>(type: K, callback: (payload: InboundPayloads[K]) => void) => () => void;
+    off: (type: string) => void;
+}
+
+const WindowMessageContext = createContext<WindowMessageContextType | null>(null);
+
+// ── Provider ───────────────────────────────────────────────────
+export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { send, on, off } = useWindowMessages();
+
+    const {
+        addItem, removeItem, editItem, undo,
+        items, setItems, selectedItems,
+        updateSelectedItems, movingItemId,
+    } = useItems();
+    const {
+        setColor, setLightingPreset, setRoomDimensions,
+        color, lightingPreset,
+    } = useCustomization();
+    const { toggleCamera, cameraType } = useCameraContext();
+
+    // Stable refs for handler closures
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
+
+    // ── Wrap handler with error reporting ──────────────────────
+    const safeHandler = <T,>(handler: (payload: T) => void) => (payload: T) => {
+        try {
+            handler(payload);
+        } catch (err) {
+            send(OUTBOUND.ERROR, {
+                message: err instanceof Error ? err.message : String(err),
+                code: "HANDLER_ERROR",
+            });
+        }
+    };
+
+    // ── Register all inbound handlers ──────────────────────────
+    useEffect(() => {
+        const unsubs: (() => void)[] = [];
+
+        unsubs.push(on(INBOUND.HEALTH, safeHandler(() => {
+            send(OUTBOUND.HEALTH_OK, { timestamp: Date.now() });
+        })));
+
+        unsubs.push(on(INBOUND.DROP, safeHandler((payload: InboundPayloads[typeof INBOUND.DROP]) => {
+            const { item } = payload;
+            const merged = (item.variants && item.variant !== undefined)
+                ? { ...item, ...item.variants[item.variant] }
+                : item;
+            const ok = addItem(merged);
+            if (!ok) {
+                send(OUTBOUND.ITEM_ADD_FAILED, {
+                    item: item.name || item.id || "unknown",
+                    reason: "NO_AVAILABLE_ZONES",
+                });
+            }
+        })));
+
+        unsubs.push(on(INBOUND.REMOVE_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.REMOVE_ITEM]) => {
+            removeItem(payload.id);
+        })));
+
+        unsubs.push(on(INBOUND.SELECT_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.SELECT_ITEM]) => {
+            editItem(payload.id, { selected: true });
+            updateSelectedItems(payload.id);
+        })));
+
+        unsubs.push(on(INBOUND.DESELECT_ALL, safeHandler(() => {
+            const currentItems = itemsRef.current;
+            currentItems.forEach((item) => {
+                if (item.selected && item.id) {
+                    editItem(item.id, { selected: false });
+                }
+            });
+            updateSelectedItems();
+        })));
+
+        unsubs.push(on(INBOUND.UNDO, safeHandler(() => {
+            undo();
+        })));
+
+        unsubs.push(on(INBOUND.CHANGE_COLOR, safeHandler((payload: InboundPayloads[typeof INBOUND.CHANGE_COLOR]) => {
+            setColor(payload.color);
+        })));
+
+        unsubs.push(on(INBOUND.CHANGE_LIGHTING, safeHandler((payload: InboundPayloads[typeof INBOUND.CHANGE_LIGHTING]) => {
+            setLightingPreset(payload.preset);
+        })));
+
+        unsubs.push(on(INBOUND.TOGGLE_CAMERA, safeHandler(() => {
+            toggleCamera();
+        })));
+
+        unsubs.push(on(INBOUND.GET_SCENE_STATE, safeHandler(() => {
+            send(OUTBOUND.SCENE_STATE, { items: itemsRef.current });
+        })));
+
+        unsubs.push(on(INBOUND.CLEAR_SCENE, safeHandler(() => {
+            setItems([]);
+            send(OUTBOUND.SCENE_CLEARED, { timestamp: Date.now() });
+        })));
+
+        unsubs.push(on(INBOUND.SET_ROOM_DIMENSIONS, safeHandler((payload: InboundPayloads[typeof INBOUND.SET_ROOM_DIMENSIONS]) => {
+            setRoomDimensions({ width: payload.width, height: payload.height, depth: payload.depth });
+        })));
+
+        return () => unsubs.forEach((fn) => fn());
+    }, [addItem, removeItem, editItem, undo, updateSelectedItems, setColor,
+        setLightingPreset, toggleCamera, setItems, setRoomDimensions, send, on]);
+
+    // ── Outbound: item add/remove tracking ─────────────────────
+    const prevItemIdsRef = useRef<Set<string>>(new Set());
+    const isFirstItemsRender = useRef(true);
+
+    useEffect(() => {
+        if (isFirstItemsRender.current) {
+            isFirstItemsRender.current = false;
+            prevItemIdsRef.current = new Set(items.filter((i) => i.id).map((i) => i.id!));
+            return;
+        }
+
+        const prevIds = prevItemIdsRef.current;
+        const currIds = new Set(items.filter((i) => i.id).map((i) => i.id!));
+
+        // Detect added items
+        for (const id of currIds) {
+            if (!prevIds.has(id)) {
+                const item = items.find((i) => i.id === id);
+                if (item) send(OUTBOUND.ITEM_ADDED, { item });
+            }
+        }
+
+        // Detect removed items
+        for (const id of prevIds) {
+            if (!currIds.has(id)) {
+                send(OUTBOUND.ITEM_REMOVED, { id });
+            }
+        }
+
+        prevItemIdsRef.current = currIds;
+    }, [items, send]);
+
+    // ── Outbound: item moved (only on drop, not during drag) ───
+    const prevMovingRef = useRef(movingItemId);
+
+    useEffect(() => {
+        const wasMoving = prevMovingRef.current;
+        prevMovingRef.current = movingItemId;
+
+        // movingItemId went from a value to null → item was dropped
+        if (wasMoving && movingItemId === null) {
+            const movedItem = items.find((i) => i.id === wasMoving);
+            if (movedItem?.id) {
+                send(OUTBOUND.ITEM_MOVED, {
+                    id: movedItem.id,
+                    position: movedItem.position as [number, number, number],
+                });
+            }
+        }
+    }, [movingItemId, items, send]);
+
+    // ── Outbound: selection changes ────────────────────────────
+    const prevSelectedRef = useRef<string[]>([]);
+
+    useEffect(() => {
+        const prev = new Set(prevSelectedRef.current);
+        const curr = new Set(selectedItems);
+
+        for (const id of curr) {
+            if (!prev.has(id)) send(OUTBOUND.ITEM_SELECTED, { id });
+        }
+        for (const id of prev) {
+            if (!curr.has(id)) send(OUTBOUND.ITEM_DESELECTED, { id });
+        }
+
+        prevSelectedRef.current = selectedItems;
+    }, [selectedItems, send]);
+
+    // ── Outbound: color change ─────────────────────────────────
+    const prevColorRef = useRef(color);
+
+    useEffect(() => {
+        if (prevColorRef.current !== color) {
+            send(OUTBOUND.COLOR_CHANGED, { color });
+            prevColorRef.current = color;
+        }
+    }, [color, send]);
+
+    // ── Outbound: lighting change ──────────────────────────────
+    const prevLightingRef = useRef(lightingPreset);
+
+    useEffect(() => {
+        if (prevLightingRef.current !== lightingPreset) {
+            send(OUTBOUND.LIGHTING_CHANGED, { preset: lightingPreset });
+            prevLightingRef.current = lightingPreset;
+        }
+    }, [lightingPreset, send]);
+
+    // ── Outbound: camera change ────────────────────────────────
+    const prevCameraRef = useRef(cameraType);
+
+    useEffect(() => {
+        if (prevCameraRef.current !== cameraType) {
+            send(OUTBOUND.CAMERA_CHANGED, { type: cameraType as "perspective" | "orthographic" });
+            prevCameraRef.current = cameraType;
+        }
+    }, [cameraType, send]);
+
+    // ── Context value ──────────────────────────────────────────
+    const contextValue = React.useMemo<WindowMessageContextType>(
+        () => ({ send, on, off }),
+        [send, on, off],
+    );
+
+    return (
+        <WindowMessageContext.Provider value={contextValue}>
+            {children}
+        </WindowMessageContext.Provider>
+    );
+};
+
+// ── Consumer hook ──────────────────────────────────────────────
+export const useWindowMessageContext = () => {
+    const ctx = useContext(WindowMessageContext);
+    if (!ctx) throw new Error("useWindowMessageContext must be used within WindowMessageProvider");
+    return ctx;
+};

@@ -11,7 +11,8 @@ import { useEffect } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useItems } from "./ItemsContext";
 import { useLoader } from "@react-three/fiber";
-import useWindowMessages from "../hooks/useWindowMessages";
+import { useWindowMessageContext } from "./WindowMessageContext";
+import { INBOUND, OUTBOUND } from "../messaging";
 
 const Loading = ({ text = "Loading..." }) => {
     return (
@@ -37,26 +38,26 @@ export const PreloadContext = ({ children }) => {
 
     const [initDone, setInitDone] = React.useState(false);
 
-    const { init, onWindowMessage, sendWindowMessage } = useWindowMessages();
+    const { send, on } = useWindowMessageContext();
 
     useEffect(() => {
         if (initDone) {
-            sendWindowMessage("configurator:ready", { timestamp: Date.now() });
+            send(OUTBOUND.READY, { timestamp: Date.now() });
         }
-    }, [initDone]);
+    }, [initDone, send]);
 
     useEffect(() => {
-        init()
         if (embed) {
-            onWindowMessage("setAvailableItems", (payload) => {
+            const unsub = on(INBOUND.SET_AVAILABLE_ITEMS, (payload) => {
                 setAvailableItems(payload.items);
                 setInitDone(true);
             });
-            sendWindowMessage("configurator:init", { timestamp: Date.now() });
+            send(OUTBOUND.INIT, { timestamp: Date.now() });
+            return unsub;
         } else {
             setInitDone(true);
         }
-    }, []);
+    }, [embed, send, on, setAvailableItems]);
 
     useEffect(() => {
         loadScene3D();

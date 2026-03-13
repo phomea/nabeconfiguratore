@@ -37,7 +37,7 @@ export default function Scene3D() {
             obj.layers.disable(1) // così siamo sicuri che non finisce nel layer 1
         })
     }, [scene])
-    const { lightingPreset } = useCustomization();
+    const { lightingPreset, roomDimensions } = useCustomization();
     const { items, movingItemId, lastEdit } = useItems();
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
@@ -74,14 +74,11 @@ export default function Scene3D() {
     }, [excludeLayerMask])
 
     const sceneBox = useMemo(() => {
-        const roomWidth = Number(window.$_GET['roomWidth'])
-        const roomHeight = Number(window.$_GET['roomHeight'])
-        const roomDepth = Number(window.$_GET['roomDepth'])
-
-        if (Number.isFinite(roomWidth) && Number.isFinite(roomHeight) && Number.isFinite(roomDepth)) {
+        if (roomDimensions) {
+            const { width, height, depth } = roomDimensions;
             return new THREE.Box3(
-                new THREE.Vector3(-roomWidth / 2, 0, -roomDepth / 2),
-                new THREE.Vector3(roomWidth / 2, roomHeight, roomDepth / 2)
+                new THREE.Vector3(-width / 2, 0, -depth / 2),
+                new THREE.Vector3(width / 2, height, depth / 2)
             )
         }
 
@@ -92,7 +89,7 @@ export default function Scene3D() {
             bbox.min.clone().sub(new THREE.Vector3(1, 0, 0)),
             bbox.max.clone().add(new THREE.Vector3(1, 1, 2))
         )
-    }, [sceneObjectsGroup, items, computeSceneBounds]);
+    }, [roomDimensions, sceneObjectsGroup, items, computeSceneBounds]);
 
     useEffect(() => {
         if (movingItemId) return

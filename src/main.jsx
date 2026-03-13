@@ -8,6 +8,7 @@ import { ItemsProvider } from './context/ItemsContext.js'
 import { MatrixProvider } from './context/MatrixContext.js'
 import { PerformanceDebugProvider } from './context/PerformanceDebugContext.js'
 import { PreloadContext } from './context/PreloadContext.js'
+import { WindowMessageProvider } from './context/WindowMessageContext.js'
 import Searchbar from './ui/Searchbar.js'
 import { StrictMode } from 'react'
 import UiMain from './ui/UiMain.js'
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')).render(
     <ControlsProvider>
       <CameraProvider>
         <ItemsProvider>
+          <WindowMessageProvider>
           <PreloadContext>
             <PerformanceDebugProvider>
               {/* <App /> */}
@@ -65,6 +67,7 @@ createRoot(document.getElementById('root')).render(
             </div> */}
             {/* </MatrixProvider> */}
           </PreloadContext>
+          </WindowMessageProvider>
         </ItemsProvider>
       </CameraProvider>
     </ControlsProvider>

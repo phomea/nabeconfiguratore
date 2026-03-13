@@ -24,7 +24,7 @@ type ItemsContextType = {
 
     undo: () => void;
     setItems: React.Dispatch<React.SetStateAction<Item[]>>;
-    addItem: (item: Omit<Item, "id">) => void;
+    addItem: (item: Omit<Item, "id">) => boolean;
     getAvailableItems: () => Item[];
 
     selectedItems: string[];
@@ -433,7 +433,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
     }, []);
 
-    const addItem = React.useCallback((item: Omit<Item, "id">) => {
+    const addItem = React.useCallback((item: Omit<Item, "id">): boolean => {
         let position = item.position || [0, 0, 0];
         let placedZoneKey: string | null = null;
 
@@ -455,7 +455,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
                 if (zonesExist && item.movementMode === "zone-locked") {
                     console.warn("No available zones for zone-locked item:", item.name);
-                    return;
+                    return false;
                 }
             }
         }
@@ -478,6 +478,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setPrevState(prev => [...prev, itemsRef.current]);
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
+        return true;
     }, []);
 
     // Unblock safety migration after the first render.

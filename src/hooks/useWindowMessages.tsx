@@ -1,73 +1,66 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
-type WindowMessageCallback = (payload: unknown) => void;
+import { MSG_PREFIX } from "../messaging";
+
+type MessageCallback<T = unknown> = (payload: T) => void;
+type Unsubscribe = () => void;
 
 const useWindowMessages = () => {
-    const callbacksRef = useRef<Record<string, WindowMessageCallback>>({});
-    const [ready, setReady] = useState(false);
+    const callbacksRef = useRef<Map<string, Set<MessageCallback>>>(new Map());
 
-    const sendWindowMessage = useCallback((type: string, payload: unknown) => {
+    const send = useCallback(<T,>(type: string, payload: T) => {
         window.parent.postMessage({ type, payload }, "*");
-
     }, []);
 
-    const on = useCallback((type: string, callback: WindowMessageCallback) => {
-        callbacksRef.current[type] = callback;
-    }, []);
-    const off = useCallback((type: string) => {
-        delete callbacksRef.current[type];
+    const on = useCallback(<T,>(type: string, callback: MessageCallback<T>): Unsubscribe => {
+        const map = callbacksRef.current;
+        if (!map.has(type)) {
+            map.set(type, new Set());
+        }
+        const set = map.get(type)!;
+        set.add(callback as MessageCallback);
+
+        return () => {
+            set.delete(callback as MessageCallback);
+            if (set.size === 0) {
+                map.delete(type);
+            }
+        };
     }, []);
 
-    const init = useCallback(() => {
-        setReady(true);
+    const off = useCallback((type: string, callback?: MessageCallback) => {
+        const map = callbacksRef.current;
+        if (callback) {
+            map.get(type)?.delete(callback);
+            if (map.get(type)?.size === 0) {
+                map.delete(type);
+            }
+        } else {
+            map.delete(type);
+        }
     }, []);
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
-
-
             const data = event.data;
             if (!data || typeof data.type !== "string") return;
-            if (!data.type.startsWith("configurator:")) return;
+            if (!data.type.startsWith(MSG_PREFIX)) return;
 
-
-
-            const type = data.type.replace("configurator:", "");
-            const callback = callbacksRef.current[type];
-
-            if (callback) {
-                callback(data);
+            const callbacks = callbacksRef.current.get(data.type);
+            if (callbacks) {
+                // Support both formats:
+                // New: { type, payload: { ... } }
+                // Legacy: { type, ...fields } (payload fields at top level)
+                const payload = data.payload !== undefined ? data.payload : data;
+                callbacks.forEach((cb) => cb(payload));
             }
         };
 
         window.addEventListener("message", handleMessage);
-        return () => {
-            window.removeEventListener("message", handleMessage);
-        };
+        return () => window.removeEventListener("message", handleMessage);
     }, []);
 
-    useEffect(() => {
-        if (!ready) return;
-
-        const handleHealth = (event: MessageEvent) => {
-            if (event.data?.type === "configurator:health") {
-                alert("Health: ok");
-            }
-        };
-
-        // sendWindowMessage("configurator:ready", { timestamp: Date.now() });
-        window.addEventListener("message", handleHealth);
-
-        return () => {
-            window.removeEventListener("message", handleHealth);
-        };
-    }, [ready, sendWindowMessage]);
-
-    return {
-        init,
-        onWindowMessage: on,
-        sendWindowMessage,
-    };
+    return { send, on, off };
 };
 
 export default useWindowMessages;

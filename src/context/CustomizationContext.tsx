@@ -2,6 +2,8 @@ import * as THREE from "three";
 
 import React from "react";
 
+export type RoomDimensions = { width: number; height: number; depth: number };
+
 export interface CustomizationContextType {
 
     movingObject?: string | null;
@@ -23,6 +25,9 @@ export interface CustomizationContextType {
     color: "wood" | "white";
     setColor: (color: "wood" | "white") => void;
 
+    roomDimensions: RoomDimensions | null;
+    setRoomDimensions: (dims: RoomDimensions | null) => void;
+
 }
 
 
@@ -37,6 +42,17 @@ export const CustomizationProvider: React.FC<React.PropsWithChildren<{}>> = ({ c
 
     const [movingObject, setMovingObject] = React.useState<string | null>(null);
 
+    const [roomDimensions, setRoomDimensions] = React.useState<RoomDimensions | null>(() => {
+        const g = (window as any).$_GET;
+        if (!g) return null;
+        const w = Number(g['roomWidth']);
+        const h = Number(g['roomHeight']);
+        const d = Number(g['roomDepth']);
+        if (Number.isFinite(w) && Number.isFinite(h) && Number.isFinite(d)) {
+            return { width: w, height: h, depth: d };
+        }
+        return null;
+    });
 
     const contextValue = React.useMemo<CustomizationContextType>(() => ({
         selectedLibrary,
@@ -49,7 +65,9 @@ export const CustomizationProvider: React.FC<React.PropsWithChildren<{}>> = ({ c
         setColor,
         movingObject,
         setMovingObject,
-    }), [selectedLibrary, lightingPreset, showQuotes, color, movingObject]);
+        roomDimensions,
+        setRoomDimensions,
+    }), [selectedLibrary, lightingPreset, showQuotes, color, movingObject, roomDimensions]);
 
     return (
         <CustomizationContext.Provider value={contextValue}>
