@@ -23,15 +23,15 @@ type BottomBarProps = {
 const BottomBar = ({ showMainControls = true, showEditControls = true }: BottomBarProps) => {
     const { toggleCamera, cameraType } = useCameraContext()
     const { setLightingPreset, color, setColor } = useCustomization()
+    const { groupItems, selectedItems, ungroupItems, prevState, undo, items, isObjectEditModeActive } = useItems();
 
     const switchCamera = () => {
+        if (isObjectEditModeActive) return;
         if (cameraType === "perspective") {
             setLightingPreset("none")
         }
         toggleCamera()
     }
-
-    const { groupItems, selectedItems, ungroupItems, prevState, undo, items } = useItems();
 
     const isGroupSelected = items.filter(item => selectedItems.includes(item.id)).some(item => item.items?.length! > 0);
 
@@ -58,7 +58,7 @@ const BottomBar = ({ showMainControls = true, showEditControls = true }: BottomB
                     <SwitchComponent />
 
                     <div className='flex flex-col items-end gap-2'>
-                        <div className='bg-gray-200 h-10 aspect-square rounded-4xl items-center justify-center flex' onClick={switchCamera}>
+                        <div className={`bg-gray-200 h-10 aspect-square rounded-4xl items-center justify-center flex ${isObjectEditModeActive ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`} onClick={switchCamera}>
                             <Lineicons size={20} icon={cameraType === "perspective" ? CameraMovie1Outlined : Layout26Stroke} color={"#000000"} />
                         </div>
                     </div>

@@ -28,7 +28,17 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const camera = useThree((s) => s.camera);
     const gl = useThree((s) => s.gl);
     const controls = useThree((s) => s.controls);
-    const { editItem, setMovingItemId, getItemType, items, setHoveredDropZoneKey, setLastEdit } = useItems();
+    const {
+        editItem,
+        setMovingItemId,
+        getItemType,
+        items,
+        setHoveredDropZoneKey,
+        setLastEdit,
+        getObjectEditLockParentId,
+        isObjectEditModeActive,
+        isItemEditable,
+    } = useItems();
     const { lightingPreset } = useCustomization();
     const isDragging = useRef(false);
     const overlapWith = useRef(null);
@@ -252,7 +262,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
             setHoveredDropZoneKey?.(null);
 
-            if (controls) (controls as any).enabled = true;
+            if (controls) (controls as any).enabled = !isObjectEditModeActive;
 
             if (hasMoved.current) {
                 const hoveredZoneKey = findOverlappingDropZone();
@@ -331,13 +341,17 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
         };
-    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit]);
+    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit, isObjectEditModeActive]);
 
     const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
         if (!object.current || isViewOnly(lightingPreset)) return;
 
         e.stopPropagation();
         const activeItem = itemRef.current;
+        const lockParentId = getObjectEditLockParentId(activeItem.id);
+        if (lockParentId || !isItemEditable(activeItem.id)) {
+            return;
+        }
 
         originalPosition.current = [
             activeItem.position[0],

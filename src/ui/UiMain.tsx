@@ -6,6 +6,7 @@ import PerformanceDebugPanel from "./PerformanceDebugPanel";
 import Searchbar from "./Searchbar";
 import Toolbar from "./Toolbar";
 import useDevice from "../hooks/useDevice";
+import { useItems } from "../context/ItemsContext";
 
 type MobilePanels = {
     search: boolean;
@@ -27,7 +28,12 @@ const UiMain = () => {
     const embed = window.$_GET['embed'] === 'true';
     const canShowDebug = import.meta.env.DEV || window.$_GET['debug'] === 'true';
     const { isMobile } = useDevice()
+    const { isObjectEditModeActive, objectEditModeParentId, exitObjectEditMode, items } = useItems()
     const [mobilePanels, setMobilePanels] = useState<MobilePanels>(defaultMobilePanels)
+    const activeObjectName = useMemo(
+        () => items.find((item) => item.id === objectEditModeParentId)?.name ?? "Oggetto",
+        [items, objectEditModeParentId]
+    )
 
     const canShowSearch = !embed
     const canShowToolbar = !embed
@@ -84,10 +90,27 @@ const UiMain = () => {
                 </div>
             )} */}
 
+            {isObjectEditModeActive && (
+                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-30">
+                    <div className="flex items-center gap-2 rounded-full bg-white/95 border border-gray-200 shadow-2xl px-3 py-2">
+                        <span className="text-xs text-gray-700 whitespace-nowrap">Modalita modifica: {activeObjectName}</span>
+                        <button
+                            type="button"
+                            onClick={exitObjectEditMode}
+                            className="px-3 py-1.5 rounded-full bg-brand text-white text-xs hover:opacity-90 cursor-pointer"
+                        >
+                            Esci
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {!embed && (
                 <>
 
-                    <Searchbar />
+
+
+                    {/* <Searchbar /> */}
 
                     <Toolbar isVisible={showToolbar} />
                     <BottomBar showMainControls={showMainControls} showEditControls={showEditControls} />

@@ -30,6 +30,7 @@ type ItemsContextType = {
     selectedItems: string[];
     setSelectedItems: React.Dispatch<React.SetStateAction<string[]>>;
     updateSelectedItems: (id?: string) => void;
+    selectOnlyItem: (id: string) => void;
 
     groupItems: (parentId: string, childItems: string[]) => void;
     ungroupItems: (parentId: string) => void;
@@ -49,6 +50,14 @@ type ItemsContextType = {
     movingItemId?: string | null;
     setMovingItemId?: React.Dispatch<React.SetStateAction<string | null>>;
     getItemType: (id: string | null) => string | null;
+    getCascadeDescendantIds: (parentId: string, excludeIds?: string[]) => string[];
+    getObjectEditLockParentId: (itemId: string | null) => string | null;
+    isItemLockedByObjectEditMode: (itemId: string | null) => boolean;
+    isItemEditable: (itemId: string | null) => boolean;
+    objectEditModeParentId: string | null;
+    isObjectEditModeActive: boolean;
+    enterObjectEditMode: (parentId: string) => void;
+    exitObjectEditMode: () => void;
 
     hoveredDropZoneKey?: string | null;
     setHoveredDropZoneKey?: React.Dispatch<React.SetStateAction<string | null>>;
@@ -129,6 +138,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 
     const [movingItemId, setMovingItemId] = React.useState<string | null>(null);
+    const [objectEditModeParentId, setObjectEditModeParentId] = React.useState<string | null>(null);
     const [hoveredDropZoneKey, setHoveredDropZoneKey] = React.useState<string | null>(null);
     const [prevState, setPrevState] = React.useState<Array<Item[] | null>>([]);
     const isMigratingRef = useRef(false);
@@ -137,6 +147,8 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     itemsRef.current = items;
     const movingItemIdRef = useRef(movingItemId);
     movingItemIdRef.current = movingItemId;
+    const objectEditModeParentIdRef = useRef<string | null>(objectEditModeParentId);
+    objectEditModeParentIdRef.current = objectEditModeParentId;
     const prevMovingItemIdRef = useRef<string | null>(null);
 
 
@@ -179,6 +191,14 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }, 1000);
 
     }, []);
+
+    useEffect(() => {
+        if (!objectEditModeParentId) return;
+        const activeParent = items.find((sceneItem) => sceneItem.id === objectEditModeParentId);
+        if (!activeParent || !activeParent.objectEditMode?.enabled) {
+            setObjectEditModeParentId(null);
+        }
+    }, [items, objectEditModeParentId]);
 
 
     const undo = React.useCallback(() => {
@@ -549,6 +569,97 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
     }, []);
 
+    const selectOnlyItem = React.useCallback((id: string) => {
+        setItems((prevItems) => {
+            const nextItems = prevItems.map((sceneItem) => {
+                const shouldSelect = sceneItem.id === id;
+                if (!!sceneItem.selected === shouldSelect) return sceneItem;
+                return { ...sceneItem, selected: shouldSelect };
+            });
+            setSelectedItems([id]);
+            return nextItems;
+        });
+    }, []);
+
+    const getCascadeDescendantIds = React.useCallback((parentId: string, excludeIds?: string[]) => {
+        return Array.from(getCascadeDescendants(parentId, excludeIds));
+    }, []);
+
+    const getObjectEditLockParentId = React.useCallback((itemId: string | null) => {
+        if (!itemId) return null;
+
+        const activeParentId = objectEditModeParentIdRef.current;
+        const visited = new Set<string>([itemId]);
+        let cursor = itemId;
+
+        while (true) {
+            let cascadeParentId: string | null = null;
+            for (const [zoneKey, occupantId] of zoneOccupants) {
+                if (occupantId !== cursor) continue;
+                const entry = dropZoneBoxes.get(zoneKey);
+                if (!entry || !entry.zone.cascade) continue;
+                cascadeParentId = entry.parentId;
+                break;
+            }
+
+            if (!cascadeParentId || visited.has(cascadeParentId)) {
+                return null;
+            }
+
+            visited.add(cascadeParentId);
+            cursor = cascadeParentId;
+
+            const parentItem = itemsRef.current.find((sceneItem) => sceneItem.id === cascadeParentId);
+            const requiresEditMode =
+                parentItem?.type === "object" &&
+                parentItem.objectEditMode?.enabled &&
+                (parentItem.objectEditMode?.lockCascadeChildren ?? true);
+
+            if (!requiresEditMode) {
+                continue;
+            }
+
+            if (activeParentId && activeParentId === cascadeParentId) {
+                return null;
+            }
+
+            return cascadeParentId;
+        }
+    }, []);
+
+    const isItemLockedByObjectEditMode = React.useCallback((itemId: string | null) => {
+        return getObjectEditLockParentId(itemId) !== null;
+    }, [getObjectEditLockParentId]);
+
+    const isItemEditable = React.useCallback((itemId: string | null) => {
+        if (!itemId) return false;
+
+        const activeParentId = objectEditModeParentIdRef.current;
+        if (activeParentId) {
+            if (itemId === activeParentId) return true;
+            const scopeDescendants = getCascadeDescendants(activeParentId);
+            return scopeDescendants.has(itemId);
+        }
+
+        return getObjectEditLockParentId(itemId) === null;
+    }, [getObjectEditLockParentId]);
+
+    const enterObjectEditMode = React.useCallback((parentId: string) => {
+        const parentItem = itemsRef.current.find((sceneItem) => sceneItem.id === parentId);
+        if (!parentItem) return;
+        if (parentItem.type !== "object") return;
+        if (!parentItem.objectEditMode?.enabled) return;
+
+        setMovingItemId(null);
+        setObjectEditModeParentId(parentId);
+    }, []);
+
+    const exitObjectEditMode = React.useCallback(() => {
+        setMovingItemId(null);
+        setHoveredDropZoneKey(null);
+        setObjectEditModeParentId(null);
+    }, []);
+
     const updateItems = React.useCallback(() => {
         setItems(prevItems => [...prevItems]);
     }, []);
@@ -563,15 +674,25 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         items, setItems, addItem, editItem,
         getAvailableItems: () => availableItems,
         setAvailableItems,
-        selectedItems, setSelectedItems, updateSelectedItems,
+        selectedItems, setSelectedItems, updateSelectedItems, selectOnlyItem,
         groupItems, ungroupItems, removeItem, updateItems,
         lastEdit, setLastEdit,
         movingItemId, setMovingItemId,
+        getCascadeDescendantIds,
+        getObjectEditLockParentId,
+        isItemLockedByObjectEditMode,
+        isItemEditable,
+        objectEditModeParentId,
+        isObjectEditModeActive: !!objectEditModeParentId,
+        enterObjectEditMode,
+        exitObjectEditMode,
         hoveredDropZoneKey, setHoveredDropZoneKey,
         prevState, undo, getItemType
-    }), [items, selectedItems, lastEdit, movingItemId, hoveredDropZoneKey, prevState,
-        addItem, editItem, updateSelectedItems, groupItems, ungroupItems,
-        removeItem, updateItems, undo, getItemType]);
+    }), [items, selectedItems, lastEdit, movingItemId, objectEditModeParentId, hoveredDropZoneKey, prevState,
+        addItem, editItem, updateSelectedItems, selectOnlyItem, groupItems, ungroupItems,
+        removeItem, updateItems, undo, getItemType, getCascadeDescendantIds,
+        getObjectEditLockParentId, isItemLockedByObjectEditMode, isItemEditable,
+        enterObjectEditMode, exitObjectEditMode]);
 
 
     return (

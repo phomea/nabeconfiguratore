@@ -51,6 +51,15 @@ export type ItemMetaValue =
 
 export type ItemMeta = Record<string, ItemMetaValue>;
 
+export type ObjectEditModeSettings = {
+  /** Enables dedicated object edit mode for this root object. */
+  enabled?: boolean;
+  /** Locks direct editing of items attached via cascade drop zones unless mode is active. */
+  lockCascadeChildren?: boolean;
+  /** Extra world-space padding used while framing the object in edit mode. */
+  cameraPadding?: number;
+};
+
 export type ItemBehaviorType =
   | "addItem"
   | "checkCollision"
@@ -98,6 +107,7 @@ export type Item = {
 
   menuVisibility?: ItemMenuVisibility;
   meta?: ItemMeta;
+  objectEditMode?: ObjectEditModeSettings;
 
   transformIndex?: number;
   transforms?: ItemTransform[];

@@ -14,7 +14,6 @@ import Lineicons from "@lineiconshq/react-lineicons";
 import { MODEL_BASE_PATH } from "../config/assets";
 import StillItem from "./StillItem";
 import { memo } from "react";
-import { useControls } from "../context/ControlsContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
 
 type MovingItemProps = ThreeElements['mesh'] & {
@@ -34,8 +33,21 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
-  const { modifier } = useControls();
-  const { updateSelectedItems, selectedItems, removeItem, editItem, movingItemId, lastEdit } = useItems();
+  const {
+    updateSelectedItems,
+    selectOnlyItem,
+    selectedItems,
+    removeItem,
+    editItem,
+    movingItemId,
+    lastEdit,
+    getObjectEditLockParentId,
+    getCascadeDescendantIds,
+    enterObjectEditMode,
+    isObjectEditModeActive,
+    isItemEditable,
+    objectEditModeParentId,
+  } = useItems();
 
   const { onPointerDown } = useCustomDraggable({
     movingObject: ref,
@@ -45,6 +57,81 @@ const MovingItem = ({ item }: MovingItemProps) => {
   });
 
   const clickDownPos = useRef({ x: 0, y: 0 });
+  const lockingParentId = useMemo(
+    () => getObjectEditLockParentId(item.id ?? null),
+    [getObjectEditLockParentId, item.id, lastEdit, movingItemId, isObjectEditModeActive]
+  );
+  const isDirectEditLocked = !isItemEditable(item.id ?? null);
+  const isObjectEditRoot = !!item.id && item.type === "object" && !!item.objectEditMode?.enabled;
+  const canShowObjectEditHelper = useMemo(() => {
+    if (isObjectEditModeActive) return false;
+    if (!isObjectEditRoot) return false;
+    return true;
+  }, [isObjectEditModeActive, isObjectEditRoot]);
+  const interactionProxy = useMemo(() => {
+    if (!isObjectEditRoot || isObjectEditModeActive || !item.id) return null;
+    const scopedIds = [item.id, ...getCascadeDescendantIds(item.id)];
+    if (scopedIds.length <= 1) return null;
+
+    const union = new THREE.Box3();
+    let hasBox = false;
+    scopedIds.forEach((scopedId) => {
+      const box = colliderBoxes.get(scopedId);
+      if (!box) return;
+      if (!hasBox) {
+        union.copy(box);
+        hasBox = true;
+        return;
+      }
+      union.union(box);
+    });
+    if (!hasBox) return null;
+
+    union.expandByScalar(0.01);
+    const center = union.getCenter(new THREE.Vector3());
+    const size = union.getSize(new THREE.Vector3());
+
+    return {
+      position: [center.x, center.y, center.z] as [number, number, number],
+      size: [Math.max(size.x, 0.01), Math.max(size.y, 0.01), Math.max(size.z, 0.01)] as [number, number, number],
+    };
+  }, [isObjectEditRoot, isObjectEditModeActive, item.id, getCascadeDescendantIds, lastEdit]);
+  const objectEditScopeIds = useMemo(() => {
+    if (!isObjectEditModeActive || !objectEditModeParentId) return null;
+    const scopeIds = new Set<string>([objectEditModeParentId]);
+    getCascadeDescendantIds(objectEditModeParentId).forEach((id) => scopeIds.add(id));
+    return scopeIds;
+  }, [isObjectEditModeActive, objectEditModeParentId, getCascadeDescendantIds, lastEdit]);
+  const isOutOfObjectEditScope = useMemo(() => {
+    if (!isObjectEditModeActive || !objectEditScopeIds || !item.id) return false;
+    return !objectEditScopeIds.has(item.id);
+  }, [isObjectEditModeActive, objectEditScopeIds, item.id]);
+  const sceneDisplayOpacity = isOutOfObjectEditScope ? 0.25 : 1;
+
+  const handlePointerDown = (e) => {
+    clickDownPos.current = { x: e.clientX, y: e.clientY };
+    if (isDirectEditLocked) {
+      e.stopPropagation();
+      return;
+    }
+    onPointerDown(e);
+  };
+
+  const handleClick = (e) => {
+    const dx = e.clientX - clickDownPos.current.x;
+    const dy = e.clientY - clickDownPos.current.y;
+    if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
+    if (isDirectEditLocked) {
+      e.stopPropagation();
+      if (lockingParentId) {
+        selectOnlyItem(lockingParentId);
+      }
+      return;
+    }
+
+    editItem(item.id, { selected: !item.selected });
+    updateSelectedItems();
+  };
 
   // Sync mesh position with item state before children effects run (bbox init correctness).
   useLayoutEffect(() => {
@@ -85,6 +172,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   // const showMenu = useMemo(() => !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id)) && (item.selected || (item.variants && !item.variantLocked)), [item.selected, item.variants, item.variantLocked, selectedItems, movingItemId]);
   const showMenu = useMemo(() => {
+    if (isDirectEditLocked) return false;
     if (item.menuVisibility === "always") return !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id));
     if (item.menuVisibility === "never") return false;
     if (movingItemId) return false;
@@ -92,7 +180,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     // Default to "selected"
     return item.selected;
 
-  }, [item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
+  }, [isDirectEditLocked, item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
 
   const box = colliderBoxes.get(item.id);
   const hasBBoxCenter = !!box;
@@ -120,24 +208,8 @@ const MovingItem = ({ item }: MovingItemProps) => {
     >
       <mesh
         ref={ref}
-        onPointerDown={(e) => {
-          clickDownPos.current = { x: e.clientX, y: e.clientY };
-          onPointerDown(e);
-        }}
-        onClick={(e) => {
-          const dx = e.clientX - clickDownPos.current.x;
-          const dy = e.clientY - clickDownPos.current.y;
-          if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
-
-          editItem(item.id, { selected: !item.selected });
-          updateSelectedItems();
-          // updateSelectedItems();
-          // if (modifier === "shift") {
-          //   updateSelectedItems();
-          // } else {
-          //   updateSelectedItems(item.id);
-          // }
-        }}
+        onPointerDown={handlePointerDown}
+        onClick={handleClick}
 
       >
         <group>
@@ -145,9 +217,29 @@ const MovingItem = ({ item }: MovingItemProps) => {
             ref={refPrimitive}
             item={item}
             color={color}
+            displayOpacity={sceneDisplayOpacity}
           />
         </group>
       </mesh>
+
+      {interactionProxy && (
+        <mesh
+          position={interactionProxy.position}
+          onPointerDown={handlePointerDown}
+          onClick={handleClick}
+          onPointerEnter={() => {
+            setItemState("hover");
+            document.body.style.cursor = "cell";
+          }}
+          onPointerLeave={() => {
+            setItemState("default");
+            document.body.style.cursor = "default";
+          }}
+        >
+          <boxGeometry args={interactionProxy.size} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
 
       {(item.showQuotes || item.selected) && (
         <Suspense fallback={null}>
@@ -160,7 +252,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Suspense>
       )}
 
-      {item.variants?.length && !item.variantLocked && hasBBoxCenter && (
+      {item.variants?.length && !item.variantLocked && hasBBoxCenter && !isDirectEditLocked && (
         <Billboard
           position={[
             centerOfBBox[0],
@@ -215,6 +307,38 @@ const MovingItem = ({ item }: MovingItemProps) => {
                       </div>
                     )}
 
+                  </div>
+                </div>
+              </Html>
+            </mesh>
+          </group>
+        </Billboard>
+      )}
+
+      {canShowObjectEditHelper && hasBBoxCenter && (
+        <Billboard
+          position={[
+            centerOfBBox[0],
+            centerOfBBox[1],
+            centerOfBBox[2] * 2 + UI.controlsZOffset + 0.02,
+          ]}
+        >
+          <group>
+            <mesh position={[0, 0, 0]} renderOrder={999}>
+              <Html distanceFactor={1.5} transform renderOrder={999}>
+                <div
+                  onPointerEnter={() => setItemState("changing")}
+                  onPointerLeave={() => setItemState("default")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!item.id) return;
+                    enterObjectEditMode(item.id);
+                  }}
+                  style={{ borderRadius: "999px", padding: 4 }}
+                  className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
+                >
+                  <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
+                    <Lineicons icon={SlidersHorizontalSquare2Outlined} size={18} />
                   </div>
                 </div>
               </Html>

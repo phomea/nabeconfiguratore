@@ -29,6 +29,7 @@ export default function Scene3D() {
     const scene = useThree((state) => state.scene)
     const raycaster = useThree((state) => state.raycaster)
     const set = useThree((state) => state.set)
+    const invalidate = useThree((state) => state.invalidate)
     const { cameraType } = useCameraContext()
 
     useEffect(() => {
@@ -38,12 +39,33 @@ export default function Scene3D() {
         })
     }, [scene])
     const { lightingPreset, roomDimensions } = useCustomization();
-    const { items, movingItemId, lastEdit } = useItems();
+    const {
+        items,
+        movingItemId,
+        lastEdit,
+        objectEditModeParentId,
+        isObjectEditModeActive,
+        getCascadeDescendantIds,
+    } = useItems();
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
     const controlsRef = useRef(null)
     const shouldAutoFitRef = useRef(true)
     const controlsCleanupRef = useRef(null)
+    const objectEditCameraSnapshotRef = useRef(null)
+    const objectEditPrevStateRef = useRef({ active: false, parentId: null })
+    const objectEditTransitionRef = useRef({
+        active: false,
+        startTime: 0,
+        duration: 420,
+        fromPos: new THREE.Vector3(),
+        toPos: new THREE.Vector3(),
+        fromTarget: new THREE.Vector3(),
+        toTarget: new THREE.Vector3(),
+        fromZoom: 1,
+        toZoom: 1,
+        onComplete: null,
+    })
     const fixedCamera = useRef(new THREE.Vector3(-1, 1, 3))
     const excludeLayerMask = useMemo(() => {
         const mask = new THREE.Layers()
@@ -72,6 +94,88 @@ export default function Scene3D() {
 
         return box
     }, [excludeLayerMask])
+
+    const computeObjectEditBounds = useCallback((parentId) => {
+        if (!parentId) return null;
+        const scopedIds = [parentId, ...getCascadeDescendantIds(parentId)];
+        const unionBox = new THREE.Box3();
+        let hasBounds = false;
+
+        scopedIds.forEach((scopedId) => {
+            const collider = colliderBoxes.get(scopedId);
+            if (!collider) return;
+            if (!hasBounds) {
+                unionBox.copy(collider);
+                hasBounds = true;
+                return;
+            }
+            unionBox.union(collider);
+        });
+
+        if (!hasBounds) {
+            const parentItem = items.find((sceneItem) => sceneItem.id === parentId);
+            if (!parentItem) return null;
+            const fallbackCenter = new THREE.Vector3(parentItem.position[0], parentItem.position[1] + 0.4, parentItem.position[2]);
+            return new THREE.Box3(
+                fallbackCenter.clone().add(new THREE.Vector3(-0.5, -0.4, -0.4)),
+                fallbackCenter.clone().add(new THREE.Vector3(0.5, 0.4, 0.4))
+            );
+        }
+
+        const parentItem = items.find((sceneItem) => sceneItem.id === parentId);
+        const padding = parentItem?.objectEditMode?.cameraPadding ?? 0.2;
+        unionBox.expandByScalar(padding);
+        return unionBox;
+    }, [getCascadeDescendantIds, items]);
+
+    const computeObjectEditCameraPose = useCallback((controls, bounds) => {
+        const center = bounds.getCenter(new THREE.Vector3())
+        const size = bounds.getSize(new THREE.Vector3())
+
+        if (controls.object.isPerspectiveCamera) {
+            const fov = THREE.MathUtils.degToRad(controls.object.fov || 50)
+            const fitHeightDistance = size.y / (2 * Math.tan(fov / 2))
+            const fitWidthDistance = size.x / (2 * Math.tan(fov / 2) * controls.object.aspect)
+            const fitDepthDistance = size.z * 1.5
+            const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1.5) * 1.15
+            return {
+                position: new THREE.Vector3(center.x, center.y, center.z + distance),
+                target: center.clone(),
+            }
+        }
+
+        if (controls.object.isOrthographicCamera) {
+            const fitWidth = Math.max(size.x, 0.1)
+            const fitHeight = Math.max(size.y, 0.1)
+            const zoomX = (controls.object.right - controls.object.left) / fitWidth
+            const zoomY = (controls.object.top - controls.object.bottom) / fitHeight
+            return {
+                position: new THREE.Vector3(center.x, center.y, controls.object.position.z),
+                target: center.clone(),
+                zoom: Math.max(0.1, Math.min(zoomX, zoomY) * 0.9),
+            }
+        }
+
+        return {
+            position: controls.object.position.clone(),
+            target: controls.target.clone(),
+        }
+    }, [])
+
+    const startObjectEditCameraTransition = useCallback((controls, nextPose, duration = 420, onComplete) => {
+        const transition = objectEditTransitionRef.current
+        transition.active = true
+        transition.startTime = performance.now()
+        transition.duration = duration
+        transition.fromPos.copy(controls.object.position)
+        transition.toPos.copy(nextPose.position)
+        transition.fromTarget.copy(controls.target)
+        transition.toTarget.copy(nextPose.target)
+        transition.fromZoom = controls.object.isOrthographicCamera ? controls.object.zoom : 1
+        transition.toZoom = typeof nextPose.zoom === "number" ? nextPose.zoom : transition.fromZoom
+        transition.onComplete = onComplete ?? null
+        invalidate()
+    }, [invalidate])
 
     const sceneBox = useMemo(() => {
         if (roomDimensions) {
@@ -128,6 +232,58 @@ export default function Scene3D() {
             }
         }
     }, [])
+
+    useEffect(() => {
+        const controls = controlsRef.current
+        if (!controls) return
+        const prevState = objectEditPrevStateRef.current
+        const nowActive = isObjectEditModeActive && !!objectEditModeParentId
+
+        if (nowActive && (!prevState.active || prevState.parentId !== objectEditModeParentId)) {
+            const bounds = computeObjectEditBounds(objectEditModeParentId)
+            if (!bounds) return
+
+            if (!objectEditCameraSnapshotRef.current) {
+                objectEditCameraSnapshotRef.current = {
+                    position: controls.object.position.clone(),
+                    target: controls.target.clone(),
+                    zoom: controls.object.isOrthographicCamera ? controls.object.zoom : undefined,
+                    enabled: controls.enabled,
+                }
+            }
+
+            controls.enabled = false
+            shouldAutoFitRef.current = false
+            const nextPose = computeObjectEditCameraPose(controls, bounds)
+            startObjectEditCameraTransition(controls, nextPose, 480, () => {
+                controls.enabled = false
+                controls.update()
+            })
+        }
+
+        if (!nowActive && prevState.active && objectEditCameraSnapshotRef.current) {
+            const snapshot = objectEditCameraSnapshotRef.current
+            controls.enabled = false
+            startObjectEditCameraTransition(controls, {
+                position: snapshot.position,
+                target: snapshot.target,
+                zoom: snapshot.zoom,
+            }, 420, () => {
+                if (controls.object.isOrthographicCamera && typeof snapshot.zoom === "number") {
+                    controls.object.zoom = snapshot.zoom
+                    controls.object.updateProjectionMatrix()
+                }
+                controls.enabled = snapshot.enabled ?? true
+                controls.update()
+                objectEditCameraSnapshotRef.current = null
+            })
+        }
+
+        objectEditPrevStateRef.current = {
+            active: nowActive,
+            parentId: objectEditModeParentId ?? null,
+        }
+    }, [computeObjectEditBounds, computeObjectEditCameraPose, isObjectEditModeActive, objectEditModeParentId, startObjectEditCameraTransition])
 
 
     const quoteLines = useMemo(() => {
@@ -229,6 +385,39 @@ export default function Scene3D() {
     useFrame(() => {
         const controls = controlsRef.current
         if (!controls) return
+
+        const transition = objectEditTransitionRef.current
+        if (transition.active) {
+            const elapsed = performance.now() - transition.startTime
+            const rawProgress = Math.min(elapsed / Math.max(transition.duration, 1), 1)
+            const easedProgress = rawProgress < 0.5
+                ? 4 * rawProgress * rawProgress * rawProgress
+                : 1 - Math.pow(-2 * rawProgress + 2, 3) / 2
+
+            controls.object.position.lerpVectors(transition.fromPos, transition.toPos, easedProgress)
+            controls.target.lerpVectors(transition.fromTarget, transition.toTarget, easedProgress)
+
+            if (controls.object.isOrthographicCamera) {
+                controls.object.zoom = THREE.MathUtils.lerp(transition.fromZoom, transition.toZoom, easedProgress)
+                controls.object.updateProjectionMatrix()
+            }
+
+            controls.update()
+
+            if (rawProgress >= 1) {
+                transition.active = false
+                const done = transition.onComplete
+                transition.onComplete = null
+                if (done) done()
+                invalidate()
+            } else {
+                invalidate()
+            }
+
+            return
+        }
+
+        if (isObjectEditModeActive) return
 
         // Perspective must remain frontal and slide on X/Y.
         // Keep target.x/y aligned with camera.x/y to avoid residual tilt after ortho pan.

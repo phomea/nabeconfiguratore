@@ -20,6 +20,11 @@ export const availableItems: Item[] = [
     snaps: [0.025, 0.025, 0.025],
     zoneType: "cubo",
     movementMode: "zone-locked",
+    objectEditMode: {
+      enabled: true,
+      lockCascadeChildren: true,
+      cameraPadding: 0.25,
+    },
     variant: 0,
     variantLocked: true,
     variants: [

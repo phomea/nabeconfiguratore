@@ -38,9 +38,10 @@ type StillItemProps = ThreeElements['mesh'] & {
   emissiveColor?: string;
   emissiveIntensity?: number;
   createColliderBox?: boolean;
+  displayOpacity?: number;
 };
 
-const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createColliderBox = true, item, origin = [0, 0, 0], color: colorProp = "#ffffff", emissiveColor = "#000000", emissiveIntensity = 0, ...meshProps }, forwardedRef) => {
+const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createColliderBox = true, item, origin = [0, 0, 0], color: colorProp = "#ffffff", emissiveColor = "#000000", emissiveIntensity = 0, displayOpacity = 1, ...meshProps }, forwardedRef) => {
   const { model, position = [0, 0, 0], rotation = [0, 0, 0] } = item;
 
 
@@ -53,6 +54,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   const [errors, setErrors] = React.useState<any[]>([]);
   const [parentBBoxSize, setParentBBoxSize] = React.useState<[number, number, number]>([0, 0, 0]);
+  const clampedOpacity = Math.max(0, Math.min(1, displayOpacity));
 
   const isHelper = item.model === "mount-point";
 
@@ -140,12 +142,15 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
           color: color,
           emissive: emissiveColor,
           emissiveIntensity: emissiveIntensity,
+          transparent: clampedOpacity < 1,
+          opacity: clampedOpacity,
+          depthWrite: clampedOpacity >= 1,
         });
 
         mesh.material = mat;
       }
     });
-  }, [clonedScene, customizationColor, woodTexture, color, emissiveColor, emissiveIntensity]);
+  }, [clonedScene, customizationColor, woodTexture, color, emissiveColor, emissiveIntensity, clampedOpacity]);
 
 
   const processBehavior = (behavior: any, boxesToCollide, returnObject = false, scale: number[] = [0, 0, 0]) => {
@@ -491,7 +496,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             {item.model === "mount-point" ? (
               <mesh>
                 <boxGeometry args={[0.025, 0.025, 0.025]} />
-                <meshBasicMaterial color={COLORS.mountPoint} />
+                <meshBasicMaterial color={COLORS.mountPoint} transparent={clampedOpacity < 1} opacity={clampedOpacity} depthWrite={clampedOpacity >= 1} />
 
               </mesh>) : (item.items?.length > 0 ? null : (
 
@@ -511,6 +516,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                 origin={item.position}
                 createColliderBox={false}
                 visible={movingItemId ? true : child.meta?.visible !== false}
+                displayOpacity={displayOpacity}
               />
             ))}
 
@@ -525,6 +531,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             color={color}
             origin={item.position}
             visible={movingItemId ? true : child.meta?.visible !== false}
+            displayOpacity={displayOpacity}
           />
         ))}
 
@@ -630,6 +637,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                         item={{ ...child, selected: item.selected }}
                         position={child.position}
                         color={color}
+                        displayOpacity={displayOpacity}
                         {...(lightingPreset === "none" ? { emissiveColor: "#ffff00", emissiveIntensity: 0.5 } : {})}
 
                       />
@@ -640,6 +648,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                       item={{ ...child, selected: item.selected }}
                       position={child.position}
                       color={color}
+                      displayOpacity={displayOpacity}
                       {...(lightingPreset === "none" ? { emissiveColor: "#ffff00", emissiveIntensity: 0.5 } : {})}
 
                     />
