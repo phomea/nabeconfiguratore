@@ -26,7 +26,15 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   parentBBoxSize,
   zoneKey,
 }) => {
-  const { movingItemId, items, hoveredDropZoneKey, lastEdit } = useItems();
+  const {
+    movingItemId,
+    items,
+    selectedItems,
+    hoveredDropZoneKey,
+    setHoveredDropZoneKey,
+    snapItemToZone,
+    lastEdit,
+  } = useItems();
 
   const hasSize = parentBBoxSize[0] > 0 && parentBBoxSize[1] > 0 && parentBBoxSize[2] > 0;
 
@@ -69,9 +77,15 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   const movingItem = movingItemId
     ? items.find((i) => i.id === movingItemId)
     : null;
+  const selectedMovableItems = !movingItemId
+    ? items.filter((i) => selectedItems.includes(i.id) && !!i.zoneType)
+    : [];
+  const selectedItem = selectedMovableItems.length === 1 ? selectedMovableItems[0] : null;
+  const activeItem = movingItem ?? selectedItem;
+  const activeItemId = activeItem?.id ?? null;
   const isCompatible =
-    movingItem?.zoneType &&
-    zone.acceptTypes.includes(movingItem.zoneType);
+    activeItem?.zoneType &&
+    zone.acceptTypes.includes(activeItem.zoneType);
 
   // Check if zone is occupied (shared logic via isZoneOccupied)
   const isOccupied = React.useMemo(() => {
@@ -80,12 +94,12 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     if (!entry) return false;
 
     // Keep helper visibility aligned with drag selection logic.
-    const excludeIds = movingItemId ? [movingItemId] : [];
-    return isZoneOccupied(entry, excludeIds, items, zoneKey, movingItem?.zoneType);
-  }, [zoneKey, movingItemId, lastEdit, hasSize, items]);
+    const excludeIds = activeItemId ? [activeItemId] : [];
+    return isZoneOccupied(entry, excludeIds, items, zoneKey, activeItem?.zoneType);
+  }, [zoneKey, activeItemId, activeItem?.zoneType, movingItemId, lastEdit, hasSize, items]);
 
   const isHovered = hoveredDropZoneKey === zoneKey;
-  const showVisual = !!isCompatible && !isOccupied && hasSize;
+  const showVisual = !!activeItem && !!isCompatible && !isOccupied && hasSize;
 
   if (!showVisual) return null;
 
@@ -101,8 +115,30 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
       <mesh
 
         position={[center.x - parentPosition[0], center.y - parentPosition[1], center.z - parentPosition[2]]}
-        raycast={() => null}
-        visible={movingItemId !== parentId}
+        visible={activeItemId !== parentId}
+        onPointerDown={(e) => {
+          // Prevent parent mesh drag/selection handlers from swallowing dropzone clicks.
+          e.stopPropagation();
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+        }}
+        onPointerEnter={(e) => {
+          e.stopPropagation();
+          setHoveredDropZoneKey?.(zoneKey);
+        }}
+        onPointerLeave={(e) => {
+          e.stopPropagation();
+          if (hoveredDropZoneKey === zoneKey) {
+            setHoveredDropZoneKey?.(null);
+          }
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!activeItemId) return;
+          if (movingItemId) return;
+          snapItemToZone(activeItemId, zoneKey);
+        }}
       >
         <boxGeometry args={size.toArray() as [number, number, number]} />
         <meshBasicMaterial

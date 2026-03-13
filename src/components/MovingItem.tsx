@@ -5,7 +5,7 @@ import { COLORS, UI } from "../config/config";
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
-import { colliderBoxes, useItems } from "../context/ItemsContext";
+import { colliderBoxes, dropZoneBoxes, isZoneOccupied, useItems } from "../context/ItemsContext";
 
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
@@ -39,6 +39,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     selectedItems,
     removeItem,
     editItem,
+    items,
     movingItemId,
     lastEdit,
     getObjectEditLockParentId,
@@ -47,6 +48,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     isObjectEditModeActive,
     isItemEditable,
     objectEditModeParentId,
+    snapItemToZone,
   } = useItems();
 
   const { onPointerDown } = useCustomDraggable({
@@ -121,6 +123,35 @@ const MovingItem = ({ item }: MovingItemProps) => {
     const dx = e.clientX - clickDownPos.current.x;
     const dy = e.clientY - clickDownPos.current.y;
     if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
+
+    if (selectedItems.length === 1) {
+      const selectedItem = items.find((sceneItem) => sceneItem.id === selectedItems[0]);
+      if (selectedItem?.id && selectedItem.zoneType && e.ray) {
+        let targetZoneKey: string | null = null;
+        let targetZoneDistance = Number.POSITIVE_INFINITY;
+
+        for (const [zoneKey, entry] of dropZoneBoxes) {
+          if (entry.parentId === selectedItem.id) continue;
+          if (!entry.zone.acceptTypes.includes(selectedItem.zoneType)) continue;
+          if (isZoneOccupied(entry, [selectedItem.id], items, zoneKey, selectedItem.zoneType)) continue;
+
+          const hit = e.ray.intersectBox(entry.box.clone().expandByScalar(0.005), new THREE.Vector3());
+          if (!hit) continue;
+          const distance = hit.distanceTo(e.ray.origin);
+          if (distance < targetZoneDistance) {
+            targetZoneDistance = distance;
+            targetZoneKey = zoneKey;
+          }
+        }
+
+        if (targetZoneKey) {
+          e.stopPropagation();
+          snapItemToZone(selectedItem.id, targetZoneKey);
+          return;
+        }
+      }
+    }
+
     if (isDirectEditLocked) {
       e.stopPropagation();
       if (lockingParentId) {

@@ -37,6 +37,7 @@ type ItemsContextType = {
 
     removeItem: (id: string) => void;
     updateItems: () => void;
+    snapItemToZone: (itemId: string, zoneKey: string) => boolean;
     editItem: (
         id: string,
         updatedFields: Partial<Item>,
@@ -664,6 +665,39 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setItems(prevItems => [...prevItems]);
     }, []);
 
+    const snapItemToZone = React.useCallback((itemId: string, zoneKey: string): boolean => {
+        const sceneItems = itemsRef.current;
+        const activeItem = sceneItems.find((sceneItem) => sceneItem.id === itemId);
+        if (!activeItem || !activeItem.zoneType) return false;
+
+        const entry = dropZoneBoxes.get(zoneKey);
+        if (!entry) return false;
+        if (!entry.zone.acceptTypes.includes(activeItem.zoneType)) return false;
+        if (entry.parentId === activeItem.id) return false;
+
+        if (isZoneOccupied(entry, [itemId], sceneItems, zoneKey, activeItem.zoneType)) {
+            return false;
+        }
+
+        const occupiedZoneKeys = [...zoneOccupants.entries()]
+            .filter(([, occupantId]) => occupantId === itemId)
+            .map(([occupiedZoneKey]) => occupiedZoneKey);
+        occupiedZoneKeys.forEach((occupiedZoneKey) => zoneOccupants.delete(occupiedZoneKey));
+
+        const currentPosition = (activeItem.position ?? [0, 0, 0]) as [number, number, number];
+        const snapPos: [number, number, number] = [
+            !entry.zone.snapToZone || entry.zone.snapToZone[0] ? entry.box.min.x : currentPosition[0],
+            !entry.zone.snapToZone || entry.zone.snapToZone[1] ? entry.box.min.y : currentPosition[1],
+            !entry.zone.snapToZone || entry.zone.snapToZone[2] ? entry.box.min.z : currentPosition[2],
+        ];
+
+        zoneOccupants.set(zoneKey, itemId);
+        editItem(itemId, { position: snapPos, selected: false }, true, { previousPosition: currentPosition });
+        setSelectedItems((prevSelected) => prevSelected.filter((selectedId) => selectedId !== itemId));
+        setHoveredDropZoneKey(null);
+        return true;
+    }, [editItem]);
+
     const getItemType = React.useCallback((id: string | null) => {
         if (!id) return null;
         const item = itemsRef.current.find(item => item.id === id);
@@ -675,7 +709,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         getAvailableItems: () => availableItems,
         setAvailableItems,
         selectedItems, setSelectedItems, updateSelectedItems, selectOnlyItem,
-        groupItems, ungroupItems, removeItem, updateItems,
+        groupItems, ungroupItems, removeItem, updateItems, snapItemToZone,
         lastEdit, setLastEdit,
         movingItemId, setMovingItemId,
         getCascadeDescendantIds,
@@ -690,7 +724,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         prevState, undo, getItemType
     }), [items, selectedItems, lastEdit, movingItemId, objectEditModeParentId, hoveredDropZoneKey, prevState,
         addItem, editItem, updateSelectedItems, selectOnlyItem, groupItems, ungroupItems,
-        removeItem, updateItems, undo, getItemType, getCascadeDescendantIds,
+        removeItem, updateItems, snapItemToZone, undo, getItemType, getCascadeDescendantIds,
         getObjectEditLockParentId, isItemLockedByObjectEditMode, isItemEditable,
         enterObjectEditMode, exitObjectEditMode]);
 
