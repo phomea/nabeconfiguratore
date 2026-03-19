@@ -28,10 +28,11 @@ const MovingItem = ({ item }: MovingItemProps) => {
   const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const [hover, setHover] = React.useState(false);
 
-
+  const embed = window.$_GET['embed'] === 'true'
   const [itemState, setItemState] = React.useState<ItemStates>("default");
 
   const ref = useRef<THREE.Mesh>(null!);
+
   const refPrimitive = useRef<THREE.Mesh>(null!);
   const {
     updateSelectedItems,
@@ -216,6 +217,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   // const showMenu = useMemo(() => !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id)) && (item.selected || (item.variants && !item.variantLocked)), [item.selected, item.variants, item.variantLocked, selectedItems, movingItemId]);
   const showMenu = useMemo(() => {
+    if (embed) return false;
     if (isDirectEditLocked) return false;
     if (item.menuVisibility === "always") return !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id));
     if (item.menuVisibility === "never") return false;

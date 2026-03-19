@@ -4,76 +4,86 @@ export const MSG_PREFIX = "configurator:" as const;
 
 // ── Inbound message types (parent → configurator) ──────────────
 export const INBOUND = {
-    SET_AVAILABLE_ITEMS: `${MSG_PREFIX}setAvailableItems`,
-    DROP: `${MSG_PREFIX}drop`,
-    REMOVE_ITEM: `${MSG_PREFIX}removeItem`,
-    SELECT_ITEM: `${MSG_PREFIX}selectItem`,
-    DESELECT_ALL: `${MSG_PREFIX}deselectAll`,
-    UNDO: `${MSG_PREFIX}undo`,
-    CHANGE_COLOR: `${MSG_PREFIX}changeColor`,
-    CHANGE_LIGHTING: `${MSG_PREFIX}changeLighting`,
-    TOGGLE_CAMERA: `${MSG_PREFIX}toggleCamera`,
-    SET_ROOM_DIMENSIONS: `${MSG_PREFIX}setRoomDimensions`,
-    GET_SCENE_STATE: `${MSG_PREFIX}getSceneState`,
-    CLEAR_SCENE: `${MSG_PREFIX}clearScene`,
-    HEALTH: `${MSG_PREFIX}health`,
+  SET_AVAILABLE_ITEMS: `${MSG_PREFIX}setAvailableItems`,
+  DROP: `${MSG_PREFIX}drop`,
+  REMOVE_ITEM: `${MSG_PREFIX}removeItem`,
+  SELECT_ITEM: `${MSG_PREFIX}selectItem`,
+  DESELECT_ALL: `${MSG_PREFIX}deselectAll`,
+  UNDO: `${MSG_PREFIX}undo`,
+  CHANGE_COLOR: `${MSG_PREFIX}changeColor`,
+  CHANGE_LIGHTING: `${MSG_PREFIX}changeLighting`,
+  TOGGLE_CAMERA: `${MSG_PREFIX}toggleCamera`,
+  SET_ROOM_DIMENSIONS: `${MSG_PREFIX}setRoomDimensions`,
+  GET_SCENE_STATE: `${MSG_PREFIX}getSceneState`,
+  SET_SCENE_STATE: `${MSG_PREFIX}setSceneState`,
+  CLEAR_SCENE: `${MSG_PREFIX}clearScene`,
+  HEALTH: `${MSG_PREFIX}health`,
 } as const;
 
 // ── Outbound message types (configurator → parent) ─────────────
 export const OUTBOUND = {
-    READY: `${MSG_PREFIX}ready`,
-    INIT: `${MSG_PREFIX}init`,
-    ITEM_ADDED: `${MSG_PREFIX}itemAdded`,
-    ITEM_REMOVED: `${MSG_PREFIX}itemRemoved`,
-    ITEM_MOVED: `${MSG_PREFIX}itemMoved`,
-    ITEM_SELECTED: `${MSG_PREFIX}itemSelected`,
-    ITEM_DESELECTED: `${MSG_PREFIX}itemDeselected`,
-    COLOR_CHANGED: `${MSG_PREFIX}colorChanged`,
-    LIGHTING_CHANGED: `${MSG_PREFIX}lightingChanged`,
-    CAMERA_CHANGED: `${MSG_PREFIX}cameraChanged`,
-    SCENE_CLEARED: `${MSG_PREFIX}sceneCleared`,
-    SCENE_STATE: `${MSG_PREFIX}sceneState`,
-    ITEM_ADD_FAILED: `${MSG_PREFIX}itemAddFailed`,
-    ERROR: `${MSG_PREFIX}error`,
-    HEALTH_OK: `${MSG_PREFIX}healthOk`,
+  READY: `${MSG_PREFIX}ready`,
+  INIT: `${MSG_PREFIX}init`,
+  ITEM_ADDED: `${MSG_PREFIX}itemAdded`,
+  ITEM_REMOVED: `${MSG_PREFIX}itemRemoved`,
+  ITEM_MOVED: `${MSG_PREFIX}itemMoved`,
+  ITEM_SELECTED: `${MSG_PREFIX}itemSelected`,
+  ITEM_DESELECTED: `${MSG_PREFIX}itemDeselected`,
+  COLOR_CHANGED: `${MSG_PREFIX}colorChanged`,
+  LIGHTING_CHANGED: `${MSG_PREFIX}lightingChanged`,
+  CAMERA_CHANGED: `${MSG_PREFIX}cameraChanged`,
+  SCENE_CLEARED: `${MSG_PREFIX}sceneCleared`,
+  SCENE_STATE: `${MSG_PREFIX}sceneState`,
+  ITEM_ADD_FAILED: `${MSG_PREFIX}itemAddFailed`,
+  ERROR: `${MSG_PREFIX}error`,
+  HEALTH_OK: `${MSG_PREFIX}healthOk`,
 } as const;
 
 // ── Inbound payload types ──────────────────────────────────────
 export type InboundType = (typeof INBOUND)[keyof typeof INBOUND];
 
 export interface InboundPayloads {
-    [INBOUND.SET_AVAILABLE_ITEMS]: { items: Item[] };
-    [INBOUND.DROP]: { item: Item & { variant?: number; variants?: Partial<Item>[] } };
-    [INBOUND.REMOVE_ITEM]: { id: string };
-    [INBOUND.SELECT_ITEM]: { id: string };
-    [INBOUND.DESELECT_ALL]: Record<string, never>;
-    [INBOUND.UNDO]: Record<string, never>;
-    [INBOUND.CHANGE_COLOR]: { color: "wood" | "white" };
-    [INBOUND.CHANGE_LIGHTING]: { preset: "none" | "studio" | "daylight" | "nightlight" };
-    [INBOUND.TOGGLE_CAMERA]: Record<string, never>;
-    [INBOUND.SET_ROOM_DIMENSIONS]: { width: number; height: number; depth: number };
-    [INBOUND.GET_SCENE_STATE]: Record<string, never>;
-    [INBOUND.CLEAR_SCENE]: Record<string, never>;
-    [INBOUND.HEALTH]: Record<string, never>;
+  [INBOUND.SET_AVAILABLE_ITEMS]: { items: Item[] };
+  [INBOUND.DROP]: {
+    item: Item & { variant?: number; variants?: Partial<Item>[] };
+  };
+  [INBOUND.REMOVE_ITEM]: { id: string };
+  [INBOUND.SELECT_ITEM]: { id: string };
+  [INBOUND.DESELECT_ALL]: Record<string, never>;
+  [INBOUND.UNDO]: Record<string, never>;
+  [INBOUND.CHANGE_COLOR]: { color: "wood" | "white" };
+  [INBOUND.CHANGE_LIGHTING]: {
+    preset: "none" | "studio" | "daylight" | "nightlight";
+  };
+  [INBOUND.TOGGLE_CAMERA]: Record<string, never>;
+  [INBOUND.SET_ROOM_DIMENSIONS]: {
+    width: number;
+    height: number;
+    depth: number;
+  };
+  [INBOUND.GET_SCENE_STATE]: Record<string, never>;
+  [INBOUND.SET_SCENE_STATE]: { items: Item[] };
+  [INBOUND.CLEAR_SCENE]: Record<string, never>;
+  [INBOUND.HEALTH]: Record<string, never>;
 }
 
 // ── Outbound payload types ─────────────────────────────────────
 export type OutboundType = (typeof OUTBOUND)[keyof typeof OUTBOUND];
 
 export interface OutboundPayloads {
-    [OUTBOUND.READY]: { timestamp: number };
-    [OUTBOUND.INIT]: { timestamp: number };
-    [OUTBOUND.ITEM_ADDED]: { item: Item };
-    [OUTBOUND.ITEM_REMOVED]: { id: string };
-    [OUTBOUND.ITEM_MOVED]: { id: string; position: [number, number, number] };
-    [OUTBOUND.ITEM_SELECTED]: { id: string };
-    [OUTBOUND.ITEM_DESELECTED]: { id: string };
-    [OUTBOUND.COLOR_CHANGED]: { color: "wood" | "white" };
-    [OUTBOUND.LIGHTING_CHANGED]: { preset: string };
-    [OUTBOUND.CAMERA_CHANGED]: { type: "perspective" | "orthographic" };
-    [OUTBOUND.SCENE_CLEARED]: { timestamp: number };
-    [OUTBOUND.SCENE_STATE]: { items: Item[] };
-    [OUTBOUND.ITEM_ADD_FAILED]: { item: string; reason: string };
-    [OUTBOUND.ERROR]: { message: string; code?: string };
-    [OUTBOUND.HEALTH_OK]: { timestamp: number };
+  [OUTBOUND.READY]: { timestamp: number };
+  [OUTBOUND.INIT]: { timestamp: number };
+  [OUTBOUND.ITEM_ADDED]: { item: Item };
+  [OUTBOUND.ITEM_REMOVED]: { id: string };
+  [OUTBOUND.ITEM_MOVED]: { id: string; position: [number, number, number] };
+  [OUTBOUND.ITEM_SELECTED]: { id: string; item: Item };
+  [OUTBOUND.ITEM_DESELECTED]: { id: string };
+  [OUTBOUND.COLOR_CHANGED]: { color: "wood" | "white" };
+  [OUTBOUND.LIGHTING_CHANGED]: { preset: string };
+  [OUTBOUND.CAMERA_CHANGED]: { type: "perspective" | "orthographic" };
+  [OUTBOUND.SCENE_CLEARED]: { timestamp: number };
+  [OUTBOUND.SCENE_STATE]: { items: Item[] };
+  [OUTBOUND.ITEM_ADD_FAILED]: { item: string; reason: string };
+  [OUTBOUND.ERROR]: { message: string; code?: string };
+  [OUTBOUND.HEALTH_OK]: { timestamp: number };
 }

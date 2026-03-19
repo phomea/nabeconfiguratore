@@ -83,6 +83,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0, 0.03],
             scale: [0.6, 0.694, 0.25],
+            deleteOnParentRemove: true,
             // slotKey: "mensole",
           },
           {
@@ -91,6 +92,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.694, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-2",
@@ -98,6 +100,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.61, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-3",
@@ -105,6 +108,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.527, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-4",
@@ -112,6 +116,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.442, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-5",
@@ -119,6 +124,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.359, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-6",
@@ -126,6 +132,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.276, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-7",
@@ -133,6 +140,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.192, 0.03],
             scale: [0.6, 0.001, 0.25],
+            deleteOnParentRemove: true,
           },
         ],
         items: [
@@ -221,6 +229,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.625, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-2",
@@ -228,6 +237,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.55, 0.0025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-3",
@@ -235,6 +245,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.475, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-4",
@@ -242,6 +253,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.4, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-5",
@@ -249,6 +261,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.325, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-6",
@@ -256,6 +269,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.25, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
           {
             direction: "appoggio-mensola-7",
@@ -263,6 +277,7 @@ export const availableItems: Item[] = [
             cascade: true,
             offset: [0.025, 0.175, 0.025],
             scale: [0.8, 0.001, 0.3],
+            deleteOnParentRemove: true,
           },
         ],
         items: [

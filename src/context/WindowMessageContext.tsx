@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useEffect, useRef } from "react";
-
 import { INBOUND, OUTBOUND } from "../messaging";
 import type { InboundPayloads, OutboundPayloads } from "../messaging";
+import React, { createContext, useContext, useEffect, useRef } from "react";
+
 import type { Item } from "../types/Item";
 import { useCameraContext } from "./CameraContext";
 import { useCustomization } from "./CustomizationContext";
@@ -71,6 +71,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         unsubs.push(on(INBOUND.REMOVE_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.REMOVE_ITEM]) => {
+            alert("Rimuovi " + payload.id);
             removeItem(payload.id);
         })));
 
@@ -107,6 +108,10 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
 
         unsubs.push(on(INBOUND.GET_SCENE_STATE, safeHandler(() => {
             send(OUTBOUND.SCENE_STATE, { items: itemsRef.current });
+        })));
+
+        unsubs.push(on(INBOUND.SET_SCENE_STATE, safeHandler((payload: InboundPayloads[typeof INBOUND.SET_SCENE_STATE]) => {
+            setItems(payload.items);
         })));
 
         unsubs.push(on(INBOUND.CLEAR_SCENE, safeHandler(() => {
@@ -180,8 +185,9 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         const prev = new Set(prevSelectedRef.current);
         const curr = new Set(selectedItems);
 
+        console.log(curr);
         for (const id of curr) {
-            if (!prev.has(id)) send(OUTBOUND.ITEM_SELECTED, { id });
+            if (!prev.has(id)) send(OUTBOUND.ITEM_SELECTED, { id, item: items.find((i) => i.id === id)! });
         }
         for (const id of prev) {
             if (!curr.has(id)) send(OUTBOUND.ITEM_DESELECTED, { id });

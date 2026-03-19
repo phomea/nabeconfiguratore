@@ -42,6 +42,8 @@ const useWindowMessages = () => {
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
+
+            console.log("Received message:", event.data);
             const data = event.data;
             if (!data || typeof data.type !== "string") return;
             if (!data.type.startsWith(MSG_PREFIX)) return;

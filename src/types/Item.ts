@@ -39,6 +39,8 @@ export type DropZone = {
   snapToZone?: [boolean, boolean, boolean];
   acceptTypes: string[];
   cascade?: boolean;
+  /** When true, items placed in this zone are also removed when the parent item is deleted. */
+  deleteOnParentRemove?: boolean;
 };
 
 export type ItemMetaValue =

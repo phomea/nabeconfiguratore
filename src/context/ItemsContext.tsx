@@ -314,14 +314,35 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const removeItem = React.useCallback((id: string) => {
         claimedZoneKeys.clear();
-        const occupiedZoneKeys = [...zoneOccupants.entries()]
-            .filter(([, occupantId]) => occupantId === id)
-            .map(([zoneKey]) => zoneKey);
-        occupiedZoneKeys.forEach((zoneKey) => zoneOccupants.delete(zoneKey));
-        colliderBoxes.delete(id);
+
+        // Collect child items that should be cascade-deleted (deleteOnParentRemove)
+        const idsToRemove = new Set<string>([id]);
+        const queue = [id];
+        while (queue.length > 0) {
+            const parentId = queue.shift()!;
+            for (const [zoneKey, occupantId] of zoneOccupants) {
+                if (idsToRemove.has(occupantId)) continue;
+                const entry = dropZoneBoxes.get(zoneKey);
+                if (!entry) continue;
+                if (entry.parentId !== parentId) continue;
+                if (!entry.zone.deleteOnParentRemove) continue;
+                idsToRemove.add(occupantId);
+                queue.push(occupantId);
+            }
+        }
+
+        // Clean up spatial data for all removed items
+        for (const removedId of idsToRemove) {
+            const occupiedZoneKeys = [...zoneOccupants.entries()]
+                .filter(([, occupantId]) => occupantId === removedId)
+                .map(([zoneKey]) => zoneKey);
+            occupiedZoneKeys.forEach((zoneKey) => zoneOccupants.delete(zoneKey));
+            colliderBoxes.delete(removedId);
+        }
+
         setPrevState(prev => [...prev, itemsRef.current]);
-        setItems(prevItems => prevItems.filter(item => item.id !== id));
-        setSelectedItems(prevSelected => prevSelected.filter(selectedId => selectedId !== id));
+        setItems(prevItems => prevItems.filter(item => !item.id || !idsToRemove.has(item.id)));
+        setSelectedItems(prevSelected => prevSelected.filter(selectedId => !idsToRemove.has(selectedId)));
         setLastEdit(prev => prev + 1);
     }, []);
 
