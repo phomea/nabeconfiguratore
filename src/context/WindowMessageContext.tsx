@@ -30,7 +30,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         setColor, setLightingPreset, setRoomDimensions,
         color, lightingPreset,
     } = useCustomization();
-    const { toggleCamera, cameraType } = useCameraContext();
+    const { toggleCamera, cameraType, setZoomDelta } = useCameraContext();
 
     // Stable refs for handler closures
     const itemsRef = useRef(items);
@@ -106,6 +106,10 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             toggleCamera();
         })));
 
+        unsubs.push(on(INBOUND.ZOOM_CAMERA, safeHandler((payload: InboundPayloads[typeof INBOUND.ZOOM_CAMERA]) => {
+            setZoomDelta(payload.delta);
+        })));
+
         unsubs.push(on(INBOUND.GET_SCENE_STATE, safeHandler(() => {
             send(OUTBOUND.SCENE_STATE, { items: itemsRef.current });
         })));
@@ -125,7 +129,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
 
         return () => unsubs.forEach((fn) => fn());
     }, [addItem, removeItem, editItem, undo, updateSelectedItems, setColor,
-        setLightingPreset, toggleCamera, setItems, setRoomDimensions, send, on]);
+        setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, send, on]);
 
     // ── Outbound: item add/remove tracking ─────────────────────
     const prevItemIdsRef = useRef<Set<string>>(new Set());

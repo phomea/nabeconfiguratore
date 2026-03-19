@@ -30,7 +30,7 @@ export default function Scene3D() {
     const raycaster = useThree((state) => state.raycaster)
     const set = useThree((state) => state.set)
     const invalidate = useThree((state) => state.invalidate)
-    const { cameraType } = useCameraContext()
+    const { cameraType, zoomDelta, setZoomDelta } = useCameraContext()
 
     useEffect(() => {
         scene.traverse((obj) => {
@@ -208,6 +208,27 @@ export default function Scene3D() {
         // Register controls on R3F store so drag handlers can access them
         set({ controls: node })
     }, [set])
+
+    // ── Apply external zoom delta ───────────────────────────────
+    useEffect(() => {
+        if (zoomDelta === 0) return
+        const controls = controlsRef.current
+        if (!controls) { setZoomDelta(0); return }
+
+        const camera = controls.object
+        if (camera.isOrthographicCamera) {
+            camera.zoom = Math.max(100, camera.zoom + zoomDelta)
+            camera.updateProjectionMatrix()
+        } else {
+            // For perspective, adjust distance (dolly)
+            const dir = new THREE.Vector3()
+            camera.getWorldDirection(dir)
+            const step = zoomDelta > 0 ? -0.5 : 0.5
+            camera.position.addScaledVector(dir, step * Math.abs(zoomDelta))
+        }
+        invalidate()
+        setZoomDelta(0)
+    }, [zoomDelta, setZoomDelta, invalidate])
 
     const centerCameraOnItem = useCallback((itemId, animated = true) => {
         const controls = controlsRef.current

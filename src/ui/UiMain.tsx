@@ -94,13 +94,13 @@ const UiMain = () => {
                 <div className="fixed top-6 left-1/2 -translate-x-1/2 z-30">
                     <div className="flex items-center gap-2 rounded-full bg-white/95 border border-gray-200 shadow-2xl px-3 py-2">
                         <span className="text-xs text-gray-700 whitespace-nowrap">Modalita modifica: {activeObjectName}</span>
-                        <button
-                            type="button"
+                        <div
+
                             onClick={exitObjectEditMode}
-                            className="px-3 py-1.5 rounded-full bg-brand text-white text-xs hover:opacity-90 cursor-pointer"
+                            className="cursor-pointer px-3 py-1.5 rounded-full bg-brand text-white text-xs hover:opacity-90 cursor-pointer"
                         >
                             Esci
-                        </button>
+                        </div>
                     </div>
                 </div>
             )}

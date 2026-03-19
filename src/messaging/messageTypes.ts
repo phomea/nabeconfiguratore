@@ -13,6 +13,7 @@ export const INBOUND = {
   CHANGE_COLOR: `${MSG_PREFIX}changeColor`,
   CHANGE_LIGHTING: `${MSG_PREFIX}changeLighting`,
   TOGGLE_CAMERA: `${MSG_PREFIX}toggleCamera`,
+  ZOOM_CAMERA: `${MSG_PREFIX}zoomCamera`,
   SET_ROOM_DIMENSIONS: `${MSG_PREFIX}setRoomDimensions`,
   GET_SCENE_STATE: `${MSG_PREFIX}getSceneState`,
   SET_SCENE_STATE: `${MSG_PREFIX}setSceneState`,
@@ -56,6 +57,8 @@ export interface InboundPayloads {
     preset: "none" | "studio" | "daylight" | "nightlight";
   };
   [INBOUND.TOGGLE_CAMERA]: Record<string, never>;
+  /** delta > 0 = zoom in, delta < 0 = zoom out */
+  [INBOUND.ZOOM_CAMERA]: { delta: number };
   [INBOUND.SET_ROOM_DIMENSIONS]: {
     width: number;
     height: number;
