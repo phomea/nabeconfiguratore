@@ -102,6 +102,7 @@ export type ItemMenuVisibility = "selected" | "hovered" | "always" | "never";
 
 export type Item = {
   id?: string;
+  modelId?: string;
 
   variant?: number;
   variantLocked?: boolean;

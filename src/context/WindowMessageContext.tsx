@@ -25,6 +25,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         addItem, removeItem, editItem, undo,
         items, setItems, selectedItems,
         updateSelectedItems, movingItemId,
+        objectEditModeParentId,
     } = useItems();
     const {
         setColor, setLightingPreset, setRoomDimensions,
@@ -199,6 +200,15 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
 
         prevSelectedRef.current = selectedItems;
     }, [selectedItems, send]);
+
+
+    useEffect(() => {
+        if (objectEditModeParentId) {
+            send(OUTBOUND.EDIT_ITEM_ON, { id: objectEditModeParentId, item: items.find((i) => i.id === objectEditModeParentId)! });
+        } else {
+            send(OUTBOUND.EDIT_ITEM_OFF, {});
+        }
+    }, [objectEditModeParentId, send]);
 
     // ── Outbound: color change ─────────────────────────────────
     const prevColorRef = useRef(color);

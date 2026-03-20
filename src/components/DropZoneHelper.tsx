@@ -33,6 +33,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     hoveredDropZoneKey,
     setHoveredDropZoneKey,
     snapItemToZone,
+    objectEditModeParentId,
     lastEdit,
   } = useItems();
 
@@ -43,6 +44,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
   // every DropZoneHelper re-registers on the next state change instead of staying deleted.
   useLayoutEffect(() => {
     if (!hasSize) return;
+    if (objectEditModeParentId && objectEditModeParentId !== parentId) return;
 
     const worldPos = new THREE.Vector3(
       parentPosition[0] + zone.offset[0],
@@ -71,7 +73,7 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     return () => {
       dropZoneBoxes.delete(zoneKey);
     };
-  }, [parentPosition[0], parentPosition[1], parentPosition[2], parentBBoxSize[0], parentBBoxSize[1], parentBBoxSize[2], zoneKey, hasSize, lastEdit]);
+  }, [parentPosition[0], parentPosition[1], parentPosition[2], parentBBoxSize[0], parentBBoxSize[1], parentBBoxSize[2], zoneKey, hasSize, lastEdit, objectEditModeParentId]);
 
   // Determine visibility
   const movingItem = movingItemId
@@ -98,8 +100,11 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     return isZoneOccupied(entry, excludeIds, items, zoneKey, activeItem?.zoneType);
   }, [zoneKey, activeItemId, activeItem?.zoneType, movingItemId, lastEdit, hasSize, items]);
 
+
+
   const isHovered = hoveredDropZoneKey === zoneKey;
   const showVisual = !!activeItem && !!isCompatible && !isOccupied && hasSize;
+
 
   if (!showVisual) return null;
 

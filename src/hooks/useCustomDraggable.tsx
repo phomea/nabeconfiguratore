@@ -235,14 +235,16 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                 });
             }
 
-            if (!collided) {
-                // const updatedBox = colliderBoxes.get(item.id)!.clone();
-                // updatedBox.translate(deltaSnapped); // Update collider box position
+            colliderBoxes.set(activeItem.id, startColliderBox.current.clone().translate(deltaSnapped));
+            editItem(activeItem.id, { position: [newX, newY, newZ] }, false);
+            // if (!collided) {
+            // const updatedBox = colliderBoxes.get(item.id)!.clone();
+            // updatedBox.translate(deltaSnapped); // Update collider box position
 
-                colliderBoxes.set(activeItem.id, startColliderBox.current.clone().translate(deltaSnapped));
-                // setLastEdit((prev) => prev + 1);
-                editItem(activeItem.id, { position: [newX, newY, newZ] }, false);
-            }
+            //     colliderBoxes.set(activeItem.id, startColliderBox.current.clone().translate(deltaSnapped));
+            //     // setLastEdit((prev) => prev + 1);
+            //     editItem(activeItem.id, { position: [newX, newY, newZ] }, false);
+            // }
 
             // Check drop zone overlap for highlighting
             const hoveredZone = findOverlappingDropZone();

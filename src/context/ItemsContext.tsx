@@ -166,32 +166,32 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, [movingItemId]);
 
 
-    useEffect(() => {
+    // useEffect(() => {
 
-        if (!availableItems) return;
+    //     if (!availableItems) return;
 
-        const cubo = availableItems.find(i => i.id === "cubo-scaffale");
-        if (!cubo) return;
+    //     const cubo = availableItems.find(i => i.id === "cubo-scaffale");
+    //     if (!cubo) return;
 
-        addItem({
-            ...cubo,
-            ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
-        });
-        invalidate();
+    //     addItem({
+    //         ...cubo,
+    //         ...cubo.variants ? cubo.variants[cubo.variant ?? 0] : {},
+    //     });
+    //     invalidate();
 
 
-        const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
+    //     const mensola = availableItems.find(i => i.id === "mensola-montessoriana");
 
-        if (!mensola) return;
-        setTimeout(() => {
-            addItem({
-                ...mensola,
-                ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
-            });
-            invalidate();
-        }, 1000);
+    //     if (!mensola) return;
+    //     setTimeout(() => {
+    //         addItem({
+    //             ...mensola,
+    //             ...mensola.variants ? mensola.variants[mensola.variant ?? 0] : {},
+    //         });
+    //         invalidate();
+    //     }, 1000);
 
-    }, []);
+    // }, []);
 
     useEffect(() => {
         if (!objectEditModeParentId) return;
@@ -202,6 +202,19 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, [items, objectEditModeParentId]);
 
 
+    useEffect(() => {
+        if (!objectEditModeParentId && selectedItems.length > 0) {
+            setItems((prevItems) => {
+                const nextItems = prevItems.map((sceneItem) => {
+                    const shouldSelect = false;
+                    if (!!sceneItem.selected === shouldSelect) return sceneItem;
+                    return { ...sceneItem, selected: shouldSelect };
+                });
+                setSelectedItems([]);
+                return nextItems;
+            });
+        }
+    }, [objectEditModeParentId]);
     const undo = React.useCallback(() => {
         setPrevState((prev) => {
             if (prev.length === 0) return prev;
@@ -672,6 +685,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (parentItem.type !== "object") return;
         if (!parentItem.objectEditMode?.enabled) return;
 
+        setSelectedItems([]);
         setMovingItemId(null);
         setObjectEditModeParentId(parentId);
     }, []);

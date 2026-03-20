@@ -30,6 +30,8 @@ export const OUTBOUND = {
   ITEM_MOVED: `${MSG_PREFIX}itemMoved`,
   ITEM_SELECTED: `${MSG_PREFIX}itemSelected`,
   ITEM_DESELECTED: `${MSG_PREFIX}itemDeselected`,
+  EDIT_ITEM_ON: `${MSG_PREFIX}editItemOn`,
+  EDIT_ITEM_OFF: `${MSG_PREFIX}editItemOff`,
   COLOR_CHANGED: `${MSG_PREFIX}colorChanged`,
   LIGHTING_CHANGED: `${MSG_PREFIX}lightingChanged`,
   CAMERA_CHANGED: `${MSG_PREFIX}cameraChanged`,
@@ -81,6 +83,8 @@ export interface OutboundPayloads {
   [OUTBOUND.ITEM_MOVED]: { id: string; position: [number, number, number] };
   [OUTBOUND.ITEM_SELECTED]: { id: string; item: Item };
   [OUTBOUND.ITEM_DESELECTED]: { id: string };
+  [OUTBOUND.EDIT_ITEM_ON]: { id: string; item: Item };
+  [OUTBOUND.EDIT_ITEM_OFF]: { id: string };
   [OUTBOUND.COLOR_CHANGED]: { color: "wood" | "white" };
   [OUTBOUND.LIGHTING_CHANGED]: { preset: string };
   [OUTBOUND.CAMERA_CHANGED]: { type: "perspective" | "orthographic" };

@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 import { Billboard, Edges, Html } from "@react-three/drei";
 import { COLORS, UI } from "../config/config";
+import { Pencil1Outlined, RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import { ThreeElements, useLoader } from "@react-three/fiber";
 import { colliderBoxes, dropZoneBoxes, isZoneOccupied, useItems } from "../context/ItemsContext";
 
@@ -130,10 +130,17 @@ const MovingItem = ({ item }: MovingItemProps) => {
       e.stopPropagation();
       return;
     }
+    selectOnlyItem(item.id);
     onPointerDown(e);
   };
 
+  const handleDoubleClick = (e) => {
+    if (!item.id) return;
+    enterObjectEditMode(item.id);
+  }
+
   const handleClick = (e) => {
+
     const dx = e.clientX - clickDownPos.current.x;
     const dy = e.clientY - clickDownPos.current.y;
     if (Math.sqrt(dx * dx + dy * dy) >= UI.clickThreshold) return;
@@ -174,8 +181,8 @@ const MovingItem = ({ item }: MovingItemProps) => {
       return;
     }
 
-    editItem(item.id, { selected: !item.selected });
-    updateSelectedItems();
+    // editItem(item.id, { selected: !item.selected });
+    // updateSelectedItems();
   };
 
   // Sync mesh position with item state before children effects run (bbox init correctness).
@@ -299,6 +306,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
           position={interactionProxy.position}
           onPointerDown={handlePointerDown}
           onClick={handleClick}
+          onDoubleClick={handleDoubleClick}
           onPointerEnter={() => {
             setItemState("hover");
             document.body.style.cursor = "cell";
@@ -433,7 +441,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                   className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
                 >
                   <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                    <Lineicons icon={SlidersHorizontalSquare2Outlined} size={18} />
+                    <Lineicons icon={Pencil1Outlined} size={18} />
                   </div>
                 </div>
               </Html>
