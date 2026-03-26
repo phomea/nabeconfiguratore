@@ -6,6 +6,7 @@ import type { Item } from "../types/Item";
 import { useCameraContext } from "./CameraContext";
 import { useCustomization } from "./CustomizationContext";
 import { useItems } from "./ItemsContext";
+import { findAvailableZones } from "./ItemsContext";
 import useWindowMessages from "../hooks/useWindowMessages";
 
 // ── Context type ───────────────────────────────────────────────
@@ -25,7 +26,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         addItem, removeItem, editItem, undo,
         items, setItems, selectedItems,
         updateSelectedItems, movingItemId,
-        objectEditModeParentId,
+        objectEditModeParentId, exitObjectEditMode,
     } = useItems();
     const {
         setColor, setLightingPreset, setRoomDimensions,
@@ -128,9 +129,21 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             setRoomDimensions({ width: payload.width, height: payload.height, depth: payload.depth });
         })));
 
+        unsubs.push(on(INBOUND.EDIT_ITEM_OFF, safeHandler(() => {
+            exitObjectEditMode();
+        })));
+
+        unsubs.push(on(INBOUND.GET_AVAILABLE_ZONES, safeHandler((payload: InboundPayloads[typeof INBOUND.GET_AVAILABLE_ZONES]) => {
+            const zones: Record<string, ReturnType<typeof findAvailableZones>> = {};
+            for (const type of payload.types) {
+                zones[type] = findAvailableZones(type, itemsRef.current);
+            }
+            send(OUTBOUND.AVAILABLE_ZONES, { zones });
+        })));
+
         return () => unsubs.forEach((fn) => fn());
     }, [addItem, removeItem, editItem, undo, updateSelectedItems, setColor,
-        setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, send, on]);
+        setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, exitObjectEditMode, send, on]);
 
     // ── Outbound: item add/remove tracking ─────────────────────
     const prevItemIdsRef = useRef<Set<string>>(new Set());

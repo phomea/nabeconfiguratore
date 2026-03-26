@@ -27,6 +27,30 @@ export const availableItems: Item[] = [
     },
     variant: 0,
     variantLocked: true,
+    helpers: [
+      {
+        id: "mount-point",
+        name: "Mount point",
+        model: "mount-point",
+        position: [0.0125, 0.7875, 0.2875],
+        rotation: [0, 0, 0],
+        scale: [0.026, 0.026, 0.026],
+        minY: 0,
+        maxY: 0,
+        snaps: [0.025, 0.025, 0.025],
+      },
+      {
+        id: "mount-point",
+        name: "Mount point",
+        model: "mount-point",
+        position: [0.6385, 0.7875, 0.2875],
+        rotation: [0, 0, 0],
+        scale: [0.026, 0.026, 0.026],
+        minY: 0,
+        maxY: 0,
+        snaps: [0.025, 0.025, 0.025],
+      },
+    ],
     variants: [
       {
         zoneType: "cubo",
@@ -1090,6 +1114,56 @@ export const availableItems: Item[] = [
           onSuccess: false,
           onFail: true,
         },
+      },
+      {
+        type: "addItem",
+        content: {
+          connectedInfo:
+            "Verrà aggiunto in automatico un connettore per unire le due spalliere una sopra l'altra",
+        },
+        rules: {
+          targets: ["mount-point"],
+          offset: [0.0125, -0.0125, 0.285],
+          position: [0, -0.05, 0],
+        },
+        items: [
+          {
+            id: "16",
+            name: "Mensola 60",
+            model: "connettore-sponde",
+            position: [0, -0.05, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            minY: 0.025,
+            maxY: 100,
+            snaps: [0.025, 0.025, 0.025],
+          },
+        ],
+      },
+      {
+        type: "addItem",
+        content: {
+          connectedInfo:
+            "Verrà aggiunto in automatico un connettore per unire le due spalliere una sopra l'altra",
+        },
+        rules: {
+          targets: ["mount-point"],
+          offset: [0.6385, -0.0125, 0.285],
+          position: [0, -0.05, 0],
+        },
+        items: [
+          {
+            id: "16",
+            name: "Mensola 60",
+            model: "connettore-sponde",
+            position: [0.625, -0.05, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            minY: 0.025,
+            maxY: 100,
+            snaps: [0.025, 0.025, 0.025],
+          },
+        ],
       },
       // {
       //   type: "avoidCollision",

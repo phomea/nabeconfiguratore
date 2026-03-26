@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 import { Billboard, Line, Text, useTexture } from "@react-three/drei";
 import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
+import { Item, ItemMeta, ItemMetaValue } from "../types/Item";
 import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
 import React, { useEffect, useRef } from "react";
 import { ThreeElements, useFrame, useLoader } from "@react-three/fiber";
@@ -14,7 +15,6 @@ import DropZoneHelper from "./DropZoneHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
-import { Item, ItemMeta, ItemMetaValue } from "../types/Item";
 import { isViewOnly } from "../config/lighting";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
@@ -83,7 +83,11 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     color = COLORS.error;
   }
 
-  const gltf = isHelper ? null : useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
+  const isObject = item.type === "object";
+
+  const modelUrl = model?.startsWith("http") ? model : `${MODEL_BASE_PATH}/${model}.glb`;
+
+  const gltf = isHelper || isObject ? null : useLoader(GLTFLoader, modelUrl);
   const ref = useRef<THREE.Mesh>(null!);
   const refPrimitive = useRef<THREE.Mesh>(null!);
 

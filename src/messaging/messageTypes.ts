@@ -1,4 +1,4 @@
-import type { Item } from "../types/Item";
+import type { DropZone, Item } from "../types/Item";
 
 export const MSG_PREFIX = "configurator:" as const;
 
@@ -18,6 +18,8 @@ export const INBOUND = {
   GET_SCENE_STATE: `${MSG_PREFIX}getSceneState`,
   SET_SCENE_STATE: `${MSG_PREFIX}setSceneState`,
   CLEAR_SCENE: `${MSG_PREFIX}clearScene`,
+  EDIT_ITEM_OFF: `${MSG_PREFIX}editItemOff`,
+  GET_AVAILABLE_ZONES: `${MSG_PREFIX}getAvailableZones`,
   HEALTH: `${MSG_PREFIX}health`,
 } as const;
 
@@ -37,6 +39,7 @@ export const OUTBOUND = {
   CAMERA_CHANGED: `${MSG_PREFIX}cameraChanged`,
   SCENE_CLEARED: `${MSG_PREFIX}sceneCleared`,
   SCENE_STATE: `${MSG_PREFIX}sceneState`,
+  AVAILABLE_ZONES: `${MSG_PREFIX}availableZones`,
   ITEM_ADD_FAILED: `${MSG_PREFIX}itemAddFailed`,
   ERROR: `${MSG_PREFIX}error`,
   HEALTH_OK: `${MSG_PREFIX}healthOk`,
@@ -69,6 +72,8 @@ export interface InboundPayloads {
   [INBOUND.GET_SCENE_STATE]: Record<string, never>;
   [INBOUND.SET_SCENE_STATE]: { items: Item[] };
   [INBOUND.CLEAR_SCENE]: Record<string, never>;
+  [INBOUND.EDIT_ITEM_OFF]: Record<string, never>;
+  [INBOUND.GET_AVAILABLE_ZONES]: { types: string[] };
   [INBOUND.HEALTH]: Record<string, never>;
 }
 
@@ -90,6 +95,9 @@ export interface OutboundPayloads {
   [OUTBOUND.CAMERA_CHANGED]: { type: "perspective" | "orthographic" };
   [OUTBOUND.SCENE_CLEARED]: { timestamp: number };
   [OUTBOUND.SCENE_STATE]: { items: Item[] };
+  [OUTBOUND.AVAILABLE_ZONES]: {
+    zones: Record<string, Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }>>;
+  };
   [OUTBOUND.ITEM_ADD_FAILED]: { item: string; reason: string };
   [OUTBOUND.ERROR]: { message: string; code?: string };
   [OUTBOUND.HEALTH_OK]: { timestamp: number };

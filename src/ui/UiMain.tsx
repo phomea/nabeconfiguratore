@@ -99,7 +99,7 @@ const UiMain = () => {
                             onClick={exitObjectEditMode}
                             className="cursor-pointer px-3 py-1.5 rounded-full bg-brand text-white text-xs hover:opacity-90 cursor-pointer"
                         >
-                            Esci
+                            Salva
                         </div>
                     </div>
                 </div>

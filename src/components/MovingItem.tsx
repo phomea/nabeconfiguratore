@@ -25,7 +25,7 @@ type ItemStates = "default" | "hover" | "selected" | "error" | "changing" | "del
 
 const MovingItem = ({ item }: MovingItemProps) => {
   const { model, position = [0, 0, 0] } = item;
-  const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
+  // const gltf = useLoader(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
   const [hover, setHover] = React.useState(false);
 
   const embed = window.$_GET['embed'] === 'true'
@@ -75,7 +75,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
   const interactionProxy = useMemo(() => {
     if (!isObjectEditRoot || isObjectEditModeActive || !item.id) return null;
     const scopedIds = [item.id, ...getCascadeDescendantIds(item.id)];
-    if (scopedIds.length <= 1) return null;
+    // if (scopedIds.length <= 1) return null;
 
     const union = new THREE.Box3();
     let hasBox = false;
@@ -289,6 +289,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         ref={ref}
         onPointerDown={handlePointerDown}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
 
       >
         <group>
@@ -318,6 +319,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         >
           <boxGeometry args={interactionProxy.size} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+
         </mesh>
       )}
 

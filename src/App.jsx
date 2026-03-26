@@ -142,7 +142,7 @@ function App() {
   // }, [init])
 
   const { movingObject, setMovingObject, lightingPreset } = useCustomization()
-  const { addItem, editItem, items, updateSelectedItems } = useItems()
+  const { addItem, editItem, items, updateSelectedItems, exitObjectEditMode } = useItems()
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
@@ -215,6 +215,8 @@ function App() {
     }
   }, [])
 
+
+
   const handleWheel = useCallback((e) => {
     e.stopPropagation()
     startInteraction()
@@ -228,7 +230,23 @@ function App() {
       }
     })
     updateSelectedItems();
-  }, [items, editItem, updateSelectedItems])
+    exitObjectEditMode();
+  }, [items, editItem, updateSelectedItems, exitObjectEditMode])
+
+
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        handlePointerMissed()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [handlePointerMissed])
+
 
   const handlePointerUp = useCallback(() => {
     if (movingObject) {
