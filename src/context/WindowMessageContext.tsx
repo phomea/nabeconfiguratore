@@ -23,7 +23,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     const { send, on, off } = useWindowMessages();
 
     const {
-        addItem, removeItem, editItem, undo,
+        addItem, batchAddItems, removeItem, editItem, undo,
         items, setItems, selectedItems,
         updateSelectedItems, movingItemId,
         objectEditModeParentId, exitObjectEditMode,
@@ -70,6 +70,26 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
                     reason: "NO_AVAILABLE_ZONES",
                 });
             }
+        })));
+
+        unsubs.push(on(INBOUND.BATCH_DROP, safeHandler((payload: InboundPayloads[typeof INBOUND.BATCH_DROP]) => {
+            const mergedItems = payload.items.map(item => {
+                const { targetZoneKey, ...rest } = item;
+                const merged = (rest.variants && rest.variant !== undefined)
+                    ? { ...rest, ...rest.variants[rest.variant] }
+                    : rest;
+                return { ...merged, targetZoneKey };
+            });
+            batchAddItems(mergedItems, (results) => {
+                send(OUTBOUND.BATCH_DROP_COMPLETE, {
+                    results: results.map((r, i) => ({
+                        item: payload.items[i].name || payload.items[i].id || "unknown",
+                        ok: r.ok,
+                    })),
+                    totalAdded: results.filter(r => r.ok).length,
+                    totalFailed: results.filter(r => !r.ok).length,
+                });
+            });
         })));
 
         unsubs.push(on(INBOUND.REMOVE_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.REMOVE_ITEM]) => {
@@ -142,7 +162,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         return () => unsubs.forEach((fn) => fn());
-    }, [addItem, removeItem, editItem, undo, updateSelectedItems, setColor,
+    }, [addItem, batchAddItems, removeItem, editItem, undo, updateSelectedItems, setColor,
         setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, exitObjectEditMode, send, on]);
 
     // ── Outbound: item add/remove tracking ─────────────────────

@@ -20,6 +20,7 @@ export const INBOUND = {
   CLEAR_SCENE: `${MSG_PREFIX}clearScene`,
   EDIT_ITEM_OFF: `${MSG_PREFIX}editItemOff`,
   GET_AVAILABLE_ZONES: `${MSG_PREFIX}getAvailableZones`,
+  BATCH_DROP: `${MSG_PREFIX}batchDrop`,
   HEALTH: `${MSG_PREFIX}health`,
 } as const;
 
@@ -40,6 +41,7 @@ export const OUTBOUND = {
   SCENE_CLEARED: `${MSG_PREFIX}sceneCleared`,
   SCENE_STATE: `${MSG_PREFIX}sceneState`,
   AVAILABLE_ZONES: `${MSG_PREFIX}availableZones`,
+  BATCH_DROP_COMPLETE: `${MSG_PREFIX}batchDropComplete`,
   ITEM_ADD_FAILED: `${MSG_PREFIX}itemAddFailed`,
   ERROR: `${MSG_PREFIX}error`,
   HEALTH_OK: `${MSG_PREFIX}healthOk`,
@@ -73,6 +75,9 @@ export interface InboundPayloads {
   [INBOUND.SET_SCENE_STATE]: { items: Item[] };
   [INBOUND.CLEAR_SCENE]: Record<string, never>;
   [INBOUND.EDIT_ITEM_OFF]: Record<string, never>;
+  [INBOUND.BATCH_DROP]: {
+    items: Array<Item & { variant?: number; variants?: Partial<Item>[]; targetZoneKey?: string }>;
+  };
   [INBOUND.GET_AVAILABLE_ZONES]: { types: string[] };
   [INBOUND.HEALTH]: Record<string, never>;
 }
@@ -97,6 +102,11 @@ export interface OutboundPayloads {
   [OUTBOUND.SCENE_STATE]: { items: Item[] };
   [OUTBOUND.AVAILABLE_ZONES]: {
     zones: Record<string, Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }>>;
+  };
+  [OUTBOUND.BATCH_DROP_COMPLETE]: {
+    results: Array<{ item: string; ok: boolean }>;
+    totalAdded: number;
+    totalFailed: number;
   };
   [OUTBOUND.ITEM_ADD_FAILED]: { item: string; reason: string };
   [OUTBOUND.ERROR]: { message: string; code?: string };

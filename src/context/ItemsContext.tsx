@@ -24,7 +24,11 @@ type ItemsContextType = {
 
     undo: () => void;
     setItems: React.Dispatch<React.SetStateAction<Item[]>>;
-    addItem: (item: Omit<Item, "id">) => boolean;
+    addItem: (item: Partial<Pick<Item, "id">> & Omit<Item, "id">, options?: { targetZoneKey?: string }) => string | false;
+    batchAddItems: (
+        items: Array<Partial<Pick<Item, "id">> & Omit<Item, "id"> & { targetZoneKey?: string }>,
+        onComplete?: (results: Array<{ item: Partial<Pick<Item, "id">> & Omit<Item, "id"> & { targetZoneKey?: string }; ok: boolean }>) => void,
+    ) => void;
     getAvailableItems: () => Item[];
 
     selectedItems: string[];
@@ -151,6 +155,8 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const objectEditModeParentIdRef = useRef<string | null>(objectEditModeParentId);
     objectEditModeParentIdRef.current = objectEditModeParentId;
     const prevMovingItemIdRef = useRef<string | null>(null);
+
+    // (batch drop uses no persistent refs — see batchAddItems below)
 
 
 
@@ -488,12 +494,23 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
     }, []);
 
-    const addItem = React.useCallback((item: Omit<Item, "id">): boolean => {
+    const addItem = React.useCallback((item: Partial<Pick<Item, "id">> & Omit<Item, "id">, options?: { targetZoneKey?: string }): string | false => {
         let position = item.position || [0, 0, 0];
         let placedZoneKey: string | null = null;
 
-        // Auto-placement: if item has a zoneType, find the rightmost available zone
-        if (item.zoneType) {
+        // If a specific target zone is requested, try to use it
+        if (options?.targetZoneKey) {
+            const entry = dropZoneBoxes.get(options.targetZoneKey);
+            if (entry && item.zoneType && entry.zone.acceptTypes.includes(item.zoneType)) {
+                if (!isZoneOccupied(entry, [], itemsRef.current, options.targetZoneKey, item.zoneType)) {
+                    position = [entry.box.min.x, entry.box.min.y, entry.box.min.z];
+                    placedZoneKey = options.targetZoneKey;
+                }
+            }
+        }
+
+        // Auto-placement: if no target zone was resolved and item has a zoneType
+        if (!placedZoneKey && item.zoneType) {
             const zones = findAvailableZones(item.zoneType, itemsRef.current);
             if (zones.length > 0) {
                 position = zones[0].worldPosition;
@@ -515,14 +532,14 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
         }
 
-        const newId = createRuntimeId();
+        const newId = item.id || createRuntimeId();
         const childIdPrefix = `${newId}-child-`;
         const newItem: Item = {
             ...item,
             id: newId,
             position: position as [number, number, number],
-            items: item.items ? item.items.map((child, idx) => ({ ...child, id: `${childIdPrefix}i-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
-            helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: `${childIdPrefix}h-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
+            items: item.items ? item.items.map((child, idx) => ({ ...child, id: child.id || `${childIdPrefix}i-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
+            helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: child.id || `${childIdPrefix}h-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
             dropZones: item.dropZones ? [...item.dropZones] : undefined,
         };
 
@@ -533,8 +550,69 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setPrevState(prev => [...prev, itemsRef.current]);
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
-        return true;
+        return newId;
     }, []);
+
+    type BatchDropItem = Partial<Pick<Item, "id">> & Omit<Item, "id"> & { targetZoneKey?: string };
+
+    // ── Batch drop: process items sequentially, waiting for zone registration ───
+    const batchAddItems = React.useCallback((
+        itemsToAdd: Array<BatchDropItem>,
+        onComplete?: (results: Array<{ item: BatchDropItem; ok: boolean }>) => void,
+    ) => {
+        if (itemsToAdd.length === 0) {
+            onComplete?.([]);
+            return;
+        }
+        const queue = [...itemsToAdd];
+        const results: Array<{ item: BatchDropItem; ok: boolean }> = [];
+
+        const processNext = () => {
+            if (queue.length === 0) {
+                onComplete?.(results);
+                return;
+            }
+
+            const { targetZoneKey, ...itemData } = queue.shift()!;
+            const addedId = addItem(itemData, targetZoneKey ? { targetZoneKey } : undefined);
+            results.push({ item: { ...itemData, targetZoneKey }, ok: !!addedId });
+
+            if (queue.length === 0) {
+                // All done, no need to wait
+                onComplete?.(results);
+                return;
+            }
+
+            if (!addedId) {
+                // Item failed (no zones), move on immediately
+                processNext();
+                return;
+            }
+
+            // Wait for the added item's drop zones to be registered in dropZoneBoxes.
+            // Flow: addItem → setItems → React render → StillItem useEffect computes bbox
+            //   → setParentBBoxSize → React render → DropZoneHelper useLayoutEffect registers zones.
+            // We poll because we need to wait for 2+ React render cycles + possible model loading.
+            const hasDropZones = itemData.dropZones && itemData.dropZones.length > 0;
+            if (!hasDropZones) {
+                // No drop zones to wait for — just wait 2 frames for collider registration
+                requestAnimationFrame(() => requestAnimationFrame(processNext));
+                return;
+            }
+
+            const expectedZoneKey = `${addedId}-dz-${itemData.dropZones![0].direction}`;
+            const pollForZones = () => {
+                if (dropZoneBoxes.has(expectedZoneKey)) {
+                    processNext();
+                } else {
+                    requestAnimationFrame(pollForZones);
+                }
+            };
+            requestAnimationFrame(pollForZones);
+        };
+
+        processNext();
+    }, [addItem]);
 
     // Unblock safety migration after the first render.
     // The initial items are built synchronously inside useState,
@@ -740,7 +818,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     const contextValue = React.useMemo(() => ({
-        items, setItems, addItem, editItem,
+        items, setItems, addItem, batchAddItems, editItem,
         getAvailableItems: () => availableItems,
         setAvailableItems,
         selectedItems, setSelectedItems, updateSelectedItems, selectOnlyItem,
@@ -758,7 +836,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         hoveredDropZoneKey, setHoveredDropZoneKey,
         prevState, undo, getItemType
     }), [items, selectedItems, lastEdit, movingItemId, objectEditModeParentId, hoveredDropZoneKey, prevState,
-        addItem, editItem, updateSelectedItems, selectOnlyItem, groupItems, ungroupItems,
+        addItem, batchAddItems, editItem, updateSelectedItems, selectOnlyItem, groupItems, ungroupItems,
         removeItem, updateItems, snapItemToZone, undo, getItemType, getCascadeDescendantIds,
         getObjectEditLockParentId, isItemLockedByObjectEditMode, isItemEditable,
         enterObjectEditMode, exitObjectEditMode]);
