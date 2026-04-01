@@ -86,7 +86,7 @@ export interface InboundPayloads {
       }
     >;
   };
-  [INBOUND.GET_AVAILABLE_ZONES]: { types: string[] };
+  [INBOUND.GET_AVAILABLE_ZONES]: { types: string[]; requestId?: string };
   [INBOUND.HEALTH]: Record<string, never>;
   [INBOUND.SCREENSHOT]: Record<string, never>;
 }
@@ -110,6 +110,7 @@ export interface OutboundPayloads {
   [OUTBOUND.SCENE_CLEARED]: { timestamp: number };
   [OUTBOUND.SCENE_STATE]: { items: Item[]; color: "wood" | "white" };
   [OUTBOUND.AVAILABLE_ZONES]: {
+    requestId?: string;
     zones: Record<
       string,
       Array<{

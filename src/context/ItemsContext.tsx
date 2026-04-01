@@ -298,14 +298,16 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
             if (nextItem.dropZones?.length) {
                 let dropZonesChanged = false;
-                const normalizedDropZones = nextItem.dropZones.map((zone) => {
+                const normalizedDropZones = normalizeDropZones(nextItem.dropZones.map((zone) => {
                     const normalizedZone = stripLegacyShelfSlotKey(zone);
                     if (normalizedZone !== zone) {
                         dropZonesChanged = true;
                     }
                     return normalizedZone;
-                });
-                if (dropZonesChanged) {
+                }))!;
+                const dropZoneOrderChanged = normalizedDropZones.some((zone, index) => zone !== nextItem.dropZones?.[index]);
+                if (dropZonesChanged || dropZoneOrderChanged) {
+                    changed = true;
                     nextItem = { ...nextItem, dropZones: normalizedDropZones };
                 }
             }
@@ -418,7 +420,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                         const queue = [id];
                         while (queue.length > 0) {
                             const pid = queue.shift()!;
-                            for (const childId of findItemsInDropZones(pid, [id, movingItemIdRef.current || ""])) {
+                            for (const childId of findItemsInDropZones(pid, [id, movingItemIdRef.current || ""], prevItems)) {
                                 if (!descendants.has(childId)) {
                                     descendants.add(childId);
                                     queue.push(childId);
@@ -510,17 +512,22 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const addItem = React.useCallback((item: Partial<Pick<Item, "id">> & Omit<Item, "id">, options?: { targetZoneKey?: string }): string | false => {
         let position = item.position || [0, 0, 0];
         let placedZoneKey: string | null = null;
+        const requestedTargetZoneKey = options?.targetZoneKey ?? item.targetZoneKey;
+        const requiresAnchoredZone =
+            item.movementMode === "zone-locked" &&
+            item.type !== "object" &&
+            !!item.zoneType;
 
         // If a specific target zone is requested, try to use it
-        if (options?.targetZoneKey) {
-            const entry = dropZoneBoxes.get(options.targetZoneKey);
+        if (requestedTargetZoneKey) {
+            const entry = dropZoneBoxes.get(requestedTargetZoneKey);
             if (entry && item.zoneType && entry.zone.acceptTypes.includes(item.zoneType)) {
                 if (
-                    !isZoneOccupied(entry, [], itemsRef.current, options.targetZoneKey, item.zoneType) &&
+                    !isZoneOccupied(entry, [], itemsRef.current, requestedTargetZoneKey, item.zoneType) &&
                     isDropZoneYCompatibleWithItem(entry, item, position as [number, number, number])
                 ) {
                     position = computeDropZoneSnapPosition(entry, position as [number, number, number]);
-                    placedZoneKey = options.targetZoneKey;
+                    placedZoneKey = requestedTargetZoneKey;
                 }
             }
         }
@@ -533,15 +540,15 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 placedZoneKey = zones[0].zoneKey;
             } else {
                 // Check if there are ANY zones for this type in the scene (even occupied ones)
-                let zonesExist = false;
+                let zonesRegistered = false;
                 for (const [, entry] of dropZoneBoxes) {
                     if (entry.zone.acceptTypes.includes(item.zoneType!)) {
-                        zonesExist = true;
+                        zonesRegistered = true;
                         break;
                     }
                 }
 
-                if (zonesExist && item.movementMode === "zone-locked") {
+                if ((zonesRegistered || requiresAnchoredZone) && item.movementMode === "zone-locked") {
                     console.warn("No available zones for zone-locked item:", item.name);
                     return false;
                 }
@@ -560,7 +567,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             // Always generate runtime-unique nested ids to avoid collisions in spatial maps.
             items: item.items ? item.items.map((child, idx) => ({ ...child, id: runtimeChildId("i", idx) })) : [],
             helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: runtimeChildId("h", idx) })) : [],
-            dropZones: item.dropZones ? [...item.dropZones] : undefined,
+            dropZones: normalizeDropZones(item.dropZones),
         };
 
         if (placedZoneKey) {
@@ -578,6 +585,35 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     type BatchDropItem = Partial<Pick<Item, "id">> & Omit<Item, "id"> & { targetZoneKey?: string };
+    const waitForRegisteredZones = React.useCallback((
+        itemData: BatchDropItem,
+        targetZoneKey: string | undefined,
+        onReady: () => void,
+        remainingFrames = 90,
+    ) => {
+        const requiresAnchoredZone =
+            itemData.movementMode === "zone-locked" &&
+            itemData.type !== "object" &&
+            !!itemData.zoneType;
+
+        if (!requiresAnchoredZone) {
+            onReady();
+            return;
+        }
+
+        const hasRegisteredCompatibleZone = targetZoneKey
+            ? dropZoneBoxes.has(targetZoneKey)
+            : Array.from(dropZoneBoxes.values()).some((entry) => entry.zone.acceptTypes.includes(itemData.zoneType!));
+
+        if (hasRegisteredCompatibleZone || remainingFrames <= 0) {
+            onReady();
+            return;
+        }
+
+        requestAnimationFrame(() => {
+            waitForRegisteredZones(itemData, targetZoneKey, onReady, remainingFrames - 1);
+        });
+    }, []);
 
     // ── Batch drop: process items sequentially, waiting for zone registration ───
     const batchAddItems = React.useCallback((
@@ -591,43 +627,20 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const queue = [...itemsToAdd];
         const results: Array<{ item: BatchDropItem; ok: boolean }> = [];
 
-        const processNext = () => {
-            if (queue.length === 0) {
-                onComplete?.(results);
-                return;
-            }
-
-            const { targetZoneKey, ...itemData } = queue.shift()!;
-            const addedId = addItem(itemData, targetZoneKey ? { targetZoneKey } : undefined);
-            results.push({ item: { ...itemData, targetZoneKey }, ok: !!addedId });
-
-            if (queue.length === 0) {
-                // All done, no need to wait
-                onComplete?.(results);
-                return;
-            }
-
-            if (!addedId) {
-                // Item failed (no zones), move on immediately
-                processNext();
-                return;
-            }
-
-            // Wait for the added item's drop zones to be registered in dropZoneBoxes.
-            // Flow: addItem → setItems → React render → StillItem useEffect computes bbox
-            //   → setParentBBoxSize → React render → DropZoneHelper useLayoutEffect registers zones.
-            // We poll because we need to wait for 2+ React render cycles + possible model loading.
+        const waitForItemCommit = (itemData: BatchDropItem, addedId: string, onReady: () => void) => {
             const hasDropZones = itemData.dropZones && itemData.dropZones.length > 0;
+
             if (!hasDropZones) {
-                // No drop zones to wait for — just wait 2 frames for collider registration
-                requestAnimationFrame(() => requestAnimationFrame(processNext));
+                // Wait two frames so collider/dropzone occupancy derived from the new item
+                // is visible to outbound messages such as batchDropComplete/getAvailableZones.
+                requestAnimationFrame(() => requestAnimationFrame(onReady));
                 return;
             }
 
             const expectedZoneKey = `${addedId}-dz-${itemData.dropZones![0].direction}`;
             const pollForZones = () => {
                 if (dropZoneBoxes.has(expectedZoneKey)) {
-                    processNext();
+                    requestAnimationFrame(onReady);
                 } else {
                     requestAnimationFrame(pollForZones);
                 }
@@ -635,8 +648,41 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             requestAnimationFrame(pollForZones);
         };
 
+        const processNext = () => {
+            if (queue.length === 0) {
+                onComplete?.(results);
+                return;
+            }
+
+            const nextItem = queue[0]!;
+            const { targetZoneKey, ...itemData } = nextItem;
+
+            waitForRegisteredZones(nextItem, targetZoneKey, () => {
+                queue.shift();
+                const addedId = addItem(itemData, targetZoneKey ? { targetZoneKey } : undefined);
+                results.push({ item: { ...itemData, targetZoneKey }, ok: !!addedId });
+
+                if (!addedId) {
+                    if (queue.length === 0) {
+                        onComplete?.(results);
+                        return;
+                    }
+                    processNext();
+                    return;
+                }
+
+                waitForItemCommit(nextItem, addedId, () => {
+                    if (queue.length === 0) {
+                        onComplete?.(results);
+                    } else {
+                        processNext();
+                    }
+                });
+            });
+        };
+
         processNext();
-    }, [addItem]);
+    }, [addItem, waitForRegisteredZones]);
 
     // Unblock safety migration after the first render.
     // The initial items are built synchronously inside useState,
@@ -719,7 +765,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     const getCascadeDescendantIds = React.useCallback((parentId: string, excludeIds?: string[]) => {
-        return Array.from(getCascadeDescendants(parentId, excludeIds));
+        return Array.from(getCascadeDescendants(parentId, excludeIds, itemsRef.current));
     }, []);
 
     const getObjectEditLockParentId = React.useCallback((itemId: string | null) => {
@@ -727,17 +773,13 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         const activeParentId = objectEditModeParentIdRef.current;
         const visited = new Set<string>([itemId]);
+        const relations = collectAnchoredRelations(itemsRef.current);
         let cursor = itemId;
 
         while (true) {
-            let cascadeParentId: string | null = null;
-            for (const [zoneKey, occupantId] of zoneOccupants) {
-                if (occupantId !== cursor) continue;
-                const entry = dropZoneBoxes.get(zoneKey);
-                if (!entry || !entry.zone.cascade) continue;
-                cascadeParentId = entry.parentId;
-                break;
-            }
+            const cascadeParentId = relations.find(
+                (relation) => relation.itemId === cursor && relation.zone.cascade
+            )?.parentId ?? null;
 
             if (!cascadeParentId || visited.has(cascadeParentId)) {
                 return null;
@@ -774,7 +816,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const activeParentId = objectEditModeParentIdRef.current;
         if (activeParentId) {
             if (itemId === activeParentId) return true;
-            const scopeDescendants = getCascadeDescendants(activeParentId);
+            const scopeDescendants = getCascadeDescendants(activeParentId, undefined, itemsRef.current);
             return scopeDescendants.has(itemId);
         }
 
@@ -924,7 +966,111 @@ const isStandardShelfSlotZone = (zone: DropZone): boolean => {
     return zone.acceptTypes.some((t) => t === "mensola" || t === "mensola80" || t === "scrivania");
 };
 
+const AXIS_CONSTRAINT_EPS = 0.0005;
+const SHELF_AUTO_PLACEMENT_ZONE_TYPES = new Set([
+    "mensola",
+    "mensola80",
+    "scrivania",
+    "mensola-appendi-abiti",
+    "mensola-montessoriana",
+    "mensola-montessoriana80",
+]);
+const ZONE_KEY_MARKER = "-dz-";
+type AnchoredRelation = {
+    zoneKey: string;
+    itemId: string;
+    parentId: string;
+    zone: DropZone;
+};
+
 // ─── Zone utility functions ─────────────────────────────────────
+
+const isShelfAutoPlacementZone = (zone: DropZone): boolean =>
+    zone.direction.startsWith("appoggio-mensola") &&
+    zone.acceptTypes.some((type) => SHELF_AUTO_PLACEMENT_ZONE_TYPES.has(type));
+
+const normalizeDropZones = (dropZones?: DropZone[]): DropZone[] | undefined => {
+    if (!dropZones?.length) {
+        return dropZones ? [...dropZones] : undefined;
+    }
+
+    return [...dropZones];
+};
+
+const parseZoneKey = (zoneKey: string): { parentId: string; direction: string } | null => {
+    const markerIndex = zoneKey.indexOf(ZONE_KEY_MARKER);
+    if (markerIndex <= 0) return null;
+
+    const parentId = zoneKey.slice(0, markerIndex);
+    const direction = zoneKey.slice(markerIndex + ZONE_KEY_MARKER.length);
+    if (!parentId || !direction) return null;
+
+    return { parentId, direction };
+};
+
+const resolveAnchoredZone = (
+    zoneKey: string,
+    sceneItems: Item[] = [],
+): { parentId: string; zone: DropZone } | null => {
+    const entry = dropZoneBoxes.get(zoneKey);
+    if (entry) {
+        return {
+            parentId: entry.parentId,
+            zone: entry.zone,
+        };
+    }
+
+    const parsed = parseZoneKey(zoneKey);
+    if (!parsed) return null;
+
+    const parentItem = sceneItems.find((sceneItem) => sceneItem.id === parsed.parentId);
+    const zone = parentItem?.dropZones?.find((candidate) => candidate.direction === parsed.direction);
+
+    if (!parentItem?.id || !zone) return null;
+
+    return {
+        parentId: parentItem.id,
+        zone,
+    };
+};
+
+const collectAnchoredRelations = (
+    sceneItems: Item[] = [],
+    excludeIds?: string[],
+): AnchoredRelation[] => {
+    const relations: AnchoredRelation[] = [];
+    const excludedIds = new Set(excludeIds ?? []);
+    const seen = new Set<string>();
+
+    const pushRelation = (zoneKey?: string, itemId?: string) => {
+        if (!zoneKey || !itemId) return;
+        if (excludedIds.has(itemId)) return;
+
+        const dedupeKey = `${zoneKey}::${itemId}`;
+        if (seen.has(dedupeKey)) return;
+
+        const resolved = resolveAnchoredZone(zoneKey, sceneItems);
+        if (!resolved) return;
+
+        relations.push({
+            zoneKey,
+            itemId,
+            parentId: resolved.parentId,
+            zone: resolved.zone,
+        });
+        seen.add(dedupeKey);
+    };
+
+    for (const [zoneKey, itemId] of zoneOccupants) {
+        pushRelation(zoneKey, itemId);
+    }
+
+    for (const sceneItem of sceneItems) {
+        pushRelation(sceneItem.targetZoneKey, sceneItem.id);
+    }
+
+    return relations;
+};
 
 const stripZoneTypeSuffixFromDirection = (direction: string, acceptTypes: string[]): string => {
     const lowerDirection = direction.toLowerCase();
@@ -955,8 +1101,6 @@ const getBoxOverlapSize = (a: THREE.Box3, b: THREE.Box3): [number, number, numbe
     const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
     return [overlapX, overlapY, overlapZ];
 };
-
-const AXIS_CONSTRAINT_EPS = 0.0005;
 
 const isAxisWithinBounds = (value: number, min?: number, max?: number): boolean => {
     if (typeof min === "number" && value < min - AXIS_CONSTRAINT_EPS) return false;
@@ -1003,46 +1147,43 @@ const getAnchoredDescendants = (
     parentId: string,
     excludeIds?: string[],
     opts?: { nonStructuralOnly?: boolean },
+    sceneItems: Item[] = [],
 ): Set<string> => {
     const descendants = new Set<string>();
     const queue: string[] = [parentId];
     const nonStructuralOnly = !!opts?.nonStructuralOnly;
+    const relations = collectAnchoredRelations(sceneItems, excludeIds);
 
-    while (queue.length > 0) {
-        const currentParentId = queue.shift()!;
-        for (const [zoneKey, itemId] of zoneOccupants) {
-            const entry = dropZoneBoxes.get(zoneKey);
-            if (!entry) continue;
-            if (entry.parentId !== currentParentId) continue;
-            if (nonStructuralOnly && isStructuralZone(entry.zone)) continue;
-            if (excludeIds && excludeIds.includes(itemId)) continue;
-            if (descendants.has(itemId)) continue;
+        while (queue.length > 0) {
+            const currentParentId = queue.shift()!;
+            for (const relation of relations) {
+                if (relation.parentId !== currentParentId) continue;
+                if (nonStructuralOnly && isStructuralZone(relation.zone)) continue;
+                if (descendants.has(relation.itemId)) continue;
 
-            descendants.add(itemId);
-            queue.push(itemId);
+                descendants.add(relation.itemId);
+                queue.push(relation.itemId);
+            }
         }
-    }
 
     return descendants;
 };
 
 /** Collect recursively only descendants connected through cascade-enabled drop zones. */
-const getCascadeDescendants = (parentId: string, excludeIds?: string[]): Set<string> => {
+const getCascadeDescendants = (parentId: string, excludeIds?: string[], sceneItems: Item[] = []): Set<string> => {
     const descendants = new Set<string>();
     const queue: string[] = [parentId];
+    const relations = collectAnchoredRelations(sceneItems, excludeIds);
 
     while (queue.length > 0) {
         const currentParentId = queue.shift()!;
-        for (const [zoneKey, itemId] of zoneOccupants) {
-            const entry = dropZoneBoxes.get(zoneKey);
-            if (!entry) continue;
-            if (entry.parentId !== currentParentId) continue;
-            if (!entry.zone.cascade) continue;
-            if (excludeIds && excludeIds.includes(itemId)) continue;
-            if (descendants.has(itemId)) continue;
+        for (const relation of relations) {
+            if (relation.parentId !== currentParentId) continue;
+            if (!relation.zone.cascade) continue;
+            if (descendants.has(relation.itemId)) continue;
 
-            descendants.add(itemId);
-            queue.push(itemId);
+            descendants.add(relation.itemId);
+            queue.push(relation.itemId);
         }
     }
 
@@ -1050,17 +1191,14 @@ const getCascadeDescendants = (parentId: string, excludeIds?: string[]): Set<str
 };
 
 /** Find all items placed in cascade-enabled drop zones of the given parent */
-const findItemsInDropZones = (parentId: string, excludeIds?: string[]): string[] => {
+const findItemsInDropZones = (parentId: string, excludeIds?: string[], sceneItems: Item[] = []): string[] => {
 
     const childIds: string[] = [];
-    for (const [zoneKey, itemId] of zoneOccupants) {
-        const entry = dropZoneBoxes.get(zoneKey);
-        if (!entry) continue;
-        if (entry.parentId !== parentId) continue;
-        if (!entry.zone.cascade) continue;
-        if (excludeIds && excludeIds.includes(itemId)) continue;
-        if (!childIds.includes(itemId)) {
-            childIds.push(itemId);
+    for (const relation of collectAnchoredRelations(sceneItems, excludeIds)) {
+        if (relation.parentId !== parentId) continue;
+        if (!relation.zone.cascade) continue;
+        if (!childIds.includes(relation.itemId)) {
+            childIds.push(relation.itemId);
         }
     }
     return childIds;
@@ -1088,11 +1226,11 @@ const isZoneOccupied = (
     const expansionMiniZone = isExpansionMiniZone(entry.zone);
     const expansionSide = getExpansionLateralSide(entry.zone.direction);
     const excludedIdsSet = new Set<string>(excludeIds);
-    const anchoredToSameParent = getAnchoredDescendants(entry.parentId, excludeIds, { nonStructuralOnly: true });
+    const anchoredToSameParent = getAnchoredDescendants(entry.parentId, excludeIds, { nonStructuralOnly: true }, sceneItems ?? []);
 
     // If caller excludes an item, exclude only descendants that move in cascade with it.
     for (const excludedId of excludeIds) {
-        const descendants = getCascadeDescendants(excludedId, excludeIds);
+        const descendants = getCascadeDescendants(excludedId, excludeIds, sceneItems ?? []);
         for (const descendantId of descendants) {
             excludedIdsSet.add(descendantId);
         }
@@ -1285,10 +1423,10 @@ const isZoneOccupied = (
         if (!occupyingItem?.zoneType) {
             return true;
         }
-        if (entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-            return true;
+            if (entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+                return true;
+            }
         }
-    }
 
     return false;
 };
@@ -1298,10 +1436,17 @@ const findAvailableZones = (
     sceneItems: Item[] = [],
     excludeItemId?: string,
     candidateItem?: Pick<Item, "position" | "minY" | "maxY">,
-): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
-    const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> = [];
+): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone; parentId: string }> => {
+    const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone; parentId: string }> = [];
     const excludeIds = excludeItemId ? [excludeItemId] : [];
     const fallbackPosition = (candidateItem?.position ?? [0, 0, 0]) as [number, number, number];
+    const getParentZoneIndex = (entry: DropZoneEntry) => {
+        const parentItem = sceneItems.find((sceneItem) => sceneItem.id === entry.parentId);
+        if (!parentItem?.dropZones?.length) return Number.MAX_SAFE_INTEGER;
+
+        const zoneIndex = parentItem.dropZones.findIndex((zone) => zone.direction === entry.zone.direction);
+        return zoneIndex >= 0 ? zoneIndex : Number.MAX_SAFE_INTEGER;
+    };
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
@@ -1312,11 +1457,31 @@ const findAvailableZones = (
             zoneKey,
             worldPosition: computeDropZoneSnapPosition(entry, fallbackPosition),
             zone: entry.zone,
+            parentId: entry.parentId,
         });
     }
 
-    // Sort by X descending (rightmost first)
-    available.sort((a, b) => b.worldPosition[0] - a.worldPosition[0]);
+    available.sort((a, b) => {
+        const aShelfZone = isShelfAutoPlacementZone(a.zone);
+        const bShelfZone = isShelfAutoPlacementZone(b.zone);
+
+        if (aShelfZone && bShelfZone) {
+            const aEntry = dropZoneBoxes.get(a.zoneKey);
+            const bEntry = dropZoneBoxes.get(b.zoneKey);
+            const directionDiff =
+                (aEntry ? getParentZoneIndex(aEntry) : Number.MAX_SAFE_INTEGER) -
+                (bEntry ? getParentZoneIndex(bEntry) : Number.MAX_SAFE_INTEGER);
+            if (directionDiff !== 0) return directionDiff;
+        }
+
+        const xDiff = b.worldPosition[0] - a.worldPosition[0];
+        if (Math.abs(xDiff) > AXIS_CONSTRAINT_EPS) return xDiff;
+
+        const yDiff = b.worldPosition[1] - a.worldPosition[1];
+        if (Math.abs(yDiff) > AXIS_CONSTRAINT_EPS) return yDiff;
+
+        return a.zone.direction.localeCompare(b.zone.direction, undefined, { numeric: true });
+    });
     return available;
 };
 

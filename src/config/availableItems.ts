@@ -1328,14 +1328,14 @@ export const availableItems: Item[] = [
       {
         type: "avoidCollision",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           offset: [-0, 0, 0],
         },
       },
       {
         type: "showDistances",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           axis: "y",
           offset: [0, 0, 0.15],
         },
@@ -1361,14 +1361,14 @@ export const availableItems: Item[] = [
       {
         type: "avoidCollision",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           offset: [-0, 0, 0],
         },
       },
       {
         type: "showDistances",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           axis: "y",
           offset: [0, 0, 0.15],
         },
@@ -1449,7 +1449,7 @@ export const availableItems: Item[] = [
   // },
 
   {
-    id: "mensola60",
+    id: "mensola-mini",
     name: "Mensola mini",
     model: "mensola-mini",
     position: [0.0, 0, 0.025],
@@ -1466,14 +1466,14 @@ export const availableItems: Item[] = [
       {
         type: "avoidCollision",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           offset: [-0, 0, 0],
         },
       },
       {
         type: "showDistances",
         rules: {
-          targets: ["mensola60"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           axis: "y",
           offset: [0, 0, 0.15],
         },
@@ -1481,7 +1481,7 @@ export const availableItems: Item[] = [
     ],
   },
   {
-    id: "mensola60",
+    id: "mensola-appendi-abiti",
     name: "Mensola appendi abiti",
     model: "mensola-appendi-abiti",
     position: [0.0, 0, 0.025],
@@ -1498,14 +1498,14 @@ export const availableItems: Item[] = [
       {
         type: "avoidCollision",
         rules: {
-          targets: ["mensola60", "mensola80", "mensola-appendi-abiti"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           offset: [-0, 0, 0],
         },
       },
       {
         type: "showDistances",
         rules: {
-          targets: ["mensola60", "mensola80", "mensola-appendi-abiti"],
+          targets: ["mensola60", "mensola80", "mensola-mini", "mensola-appendi-abiti"],
           axis: "y",
           offset: [0, 0, 0.15],
         },

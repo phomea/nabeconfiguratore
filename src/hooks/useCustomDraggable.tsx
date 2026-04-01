@@ -17,6 +17,7 @@ import { Item } from "../types/Item";
 import { isViewOnly } from "../config/lighting";
 import { useCustomization } from "../context/CustomizationContext";
 import { useThree } from "@react-three/fiber";
+import { expandShelfModelTargets } from "../utils/shelfModels";
 
 const snapToGrid = (value: number, snap: number) =>
     (!Number.isFinite(snap) || Math.abs(snap) < 1e-8)
@@ -236,6 +237,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
             if (avoidCollisions && avoidCollisions.length > 0) {
                 avoidCollisions.forEach(behavior => {
+                    const behaviorTargets = expandShelfModelTargets(behavior.rules.targets);
                     testBox.expandByVector(
                         behavior.rules.offset
                             ? new THREE.Vector3(...behavior.rules.offset)
@@ -243,7 +245,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     );
                     const overlapId = hasOverlapWithOthers(activeItem.id, testBox);
                     const overlapType = getItemType(overlapId);
-                    if (avoidCollisions.find(b => b.rules.targets.includes(overlapType!))) {
+                    if (overlapType && behaviorTargets.includes(overlapType)) {
                         collided = true;
                     }
                 });

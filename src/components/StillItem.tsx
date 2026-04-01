@@ -15,6 +15,7 @@ import DropZoneHelper from "./DropZoneHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import HelperItem from "./HelperItem";
 import InfoOverlay from "./InfoOverlay";
+import { expandShelfModelTargets } from "../utils/shelfModels";
 import { isViewOnly } from "../config/lighting";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
@@ -167,6 +168,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   const processBehavior = (behavior: any, boxesToCollide, returnObject = false, scale: number[] = [0, 0, 0]) => {
     if (!ref?.current) return null;
+    const behaviorTargets = expandShelfModelTargets(behavior.rules.targets);
     // if (behavior.type === "addItem") {
     // Usa la world position del mesh (= origine locale in world-space),
     // coerente con come il debug box è posizionato nel JSX.
@@ -198,7 +200,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     for (const overlapId of overlaps) {
       const objCollided = findItemById(overlapId, items);
       const collidedModel = objCollided?.model;
-      if (objCollided && typeof collidedModel === "string" && behavior.rules.targets?.includes(collidedModel)) {
+      if (objCollided && typeof collidedModel === "string" && behaviorTargets.includes(collidedModel)) {
         return returnObject ? objCollided : overlapId;
       }
     }
@@ -239,13 +241,14 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     }> = [];
 
     for (const behavior of showDistanceBehaviors) {
+      const targetModels = expandShelfModelTargets(behavior.rules.targets);
       const axis = behavior.rules.axis ?? "y";
       const axisIndex = axis === "x" ? 0 : axis === "y" ? 1 : 2;
       const lineOffset = behavior.rules.offset ?? [0, 0, 0];
 
       type BoxEntry = { item: Item; box: THREE.Box3 };
       const allWithBoxes: BoxEntry[] = items
-        .filter(i => behavior.rules.targets.includes(i.model!))
+        .filter(i => targetModels.includes(i.model!))
         .map(i => ({ item: i, box: colliderBoxes.get(i.id!) }))
         .filter((entry): entry is BoxEntry => entry.box != null);
 
@@ -609,7 +612,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
             <>
               {result && child ? (
                 <>
-                  <mesh>
+                  {/* <mesh>
                     {lightingPreset == "none" && (() => {
                       const box = new THREE.Box3(
                         new THREE.Vector3(-0.025, -0.025, -0.025),
@@ -654,7 +657,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
 
-                  </mesh>
+                  </mesh> */}
 
 
                   {behavior.content?.connectedInfo ? (
@@ -664,7 +667,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
                         position={child.position}
                         color={color}
                         displayOpacity={displayOpacity}
-                        {...(lightingPreset === "none" ? { emissiveColor: "#ffff00", emissiveIntensity: 0.5 } : {})}
+                      // {...(lightingPreset === "none" ? { emissiveColor: "#ffff00", emissiveIntensity: 0.5 } : {})}
 
                       />
                     </InfoOverlay>

@@ -3,7 +3,7 @@ import type { InboundPayloads, OutboundPayloads } from "../messaging";
 import React, { createContext, useContext, useEffect, useRef } from "react";
 
 import type { Item } from "../types/Item";
-import { findAvailableZones } from "./ItemsContext";
+import { colliderBoxes, dropZoneBoxes, findAvailableZones } from "./ItemsContext";
 import { useCameraContext } from "./CameraContext";
 import { useCustomization } from "./CustomizationContext";
 import { useItems } from "./ItemsContext";
@@ -26,7 +26,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     const {
         addItem, batchAddItems, removeItem, editItem, undo,
         items, setItems, selectedItems,
-        updateSelectedItems, movingItemId,
+        updateSelectedItems, selectOnlyItem, movingItemId,
         objectEditModeParentId, exitObjectEditMode,
     } = useItems();
     const {
@@ -40,6 +40,29 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     itemsRef.current = items;
     const colorRef = useRef(color);
     colorRef.current = color;
+    const waitForOutboundItemCommit = React.useCallback((itemId: string, remainingFrames = 90) => {
+        const item = itemsRef.current.find((sceneItem) => sceneItem.id === itemId);
+        if (!item) return;
+
+        const hasCollider = colliderBoxes.has(itemId);
+        const hasRegisteredDropZones = !item.dropZones?.length || item.dropZones.every((zone) =>
+            dropZoneBoxes.has(`${itemId}-dz-${zone.direction}`)
+        );
+
+        if ((hasCollider && hasRegisteredDropZones) || remainingFrames <= 0) {
+            requestAnimationFrame(() => {
+                const latestItem = itemsRef.current.find((sceneItem) => sceneItem.id === itemId);
+                if (latestItem) {
+                    send(OUTBOUND.ITEM_ADDED, { item: latestItem });
+                }
+            });
+            return;
+        }
+
+        requestAnimationFrame(() => {
+            waitForOutboundItemCommit(itemId, remainingFrames - 1);
+        });
+    }, [send]);
 
     // ── Wrap handler with error reporting ──────────────────────
     const safeHandler = <T,>(handler: (payload: T) => void | Promise<void>) => (payload: T) => {
@@ -64,6 +87,62 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     // ── Register all inbound handlers ──────────────────────────
     useEffect(() => {
         const unsubs: (() => void)[] = [];
+        let disposed = false;
+
+        const sendAvailableZonesWhenReady = (types: string[], requestId?: string, remainingFrames = 12) => {
+            if (disposed) return;
+
+            const zones: Record<string, ReturnType<typeof findAvailableZones>> = {};
+            let shouldRetry = false;
+            const activeEditParentId = objectEditModeParentId;
+            const activeEditParent = activeEditParentId
+                ? itemsRef.current.find((item) => item.id === activeEditParentId)
+                : null;
+
+            for (const type of types) {
+                zones[type] = findAvailableZones(type, itemsRef.current);
+
+                const hasRegisteredZones = Array.from(dropZoneBoxes.values()).some((entry) =>
+                    entry.zone.acceptTypes.includes(type)
+                );
+                const hasConfiguredZones = itemsRef.current.some((item) =>
+                    item.dropZones?.some((zone) => zone.acceptTypes.includes(type))
+                );
+                const expectedZonesForActiveParent = activeEditParent?.dropZones?.filter((zone) =>
+                    zone.acceptTypes.includes(type)
+                ).length ?? 0;
+                const registeredZonesForActiveParent = activeEditParentId
+                    ? Array.from(dropZoneBoxes.values()).filter((entry) =>
+                        entry.parentId === activeEditParentId &&
+                        entry.zone.acceptTypes.includes(type)
+                    ).length
+                    : 0;
+                const activeParentStillRegistering =
+                    expectedZonesForActiveParent > 0 &&
+                    registeredZonesForActiveParent < expectedZonesForActiveParent;
+                const activeParentAvailabilityStillSettling =
+                    expectedZonesForActiveParent > 0 &&
+                    zones[type].length === 0;
+
+                if (
+                    (
+                        (!hasRegisteredZones && hasConfiguredZones) ||
+                        activeParentStillRegistering ||
+                        activeParentAvailabilityStillSettling
+                    ) &&
+                    remainingFrames > 0
+                ) {
+                    shouldRetry = true;
+                }
+            }
+
+            if (shouldRetry) {
+                requestAnimationFrame(() => sendAvailableZonesWhenReady(types, requestId, remainingFrames - 1));
+                return;
+            }
+
+            send(OUTBOUND.AVAILABLE_ZONES, { zones, requestId });
+        };
 
         unsubs.push(on(INBOUND.HEALTH, safeHandler(() => {
             send(OUTBOUND.HEALTH_OK, { timestamp: Date.now() });
@@ -109,8 +188,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         unsubs.push(on(INBOUND.SELECT_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.SELECT_ITEM]) => {
-            editItem(payload.id, { selected: true });
-            updateSelectedItems(payload.id);
+            selectOnlyItem(payload.id);
         })));
 
         unsubs.push(on(INBOUND.DESELECT_ALL, safeHandler(() => {
@@ -179,15 +257,14 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         unsubs.push(on(INBOUND.GET_AVAILABLE_ZONES, safeHandler((payload: InboundPayloads[typeof INBOUND.GET_AVAILABLE_ZONES]) => {
-            const zones: Record<string, ReturnType<typeof findAvailableZones>> = {};
-            for (const type of payload.types) {
-                zones[type] = findAvailableZones(type, itemsRef.current);
-            }
-            send(OUTBOUND.AVAILABLE_ZONES, { zones });
+            sendAvailableZonesWhenReady(payload.types, payload.requestId);
         })));
 
-        return () => unsubs.forEach((fn) => fn());
-    }, [addItem, batchAddItems, removeItem, editItem, undo, updateSelectedItems, setColor,
+        return () => {
+            disposed = true;
+            unsubs.forEach((fn) => fn());
+        };
+    }, [addItem, batchAddItems, removeItem, editItem, undo, updateSelectedItems, selectOnlyItem, setColor,
         setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, exitObjectEditMode, send, on]);
 
     // ── Outbound: item add/remove tracking ─────────────────────
@@ -208,8 +285,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         // Detect added items
         for (const id of currIds) {
             if (!prevIds.has(id)) {
-                const item = items.find((i) => i.id === id);
-                if (item) send(OUTBOUND.ITEM_ADDED, { item });
+                waitForOutboundItemCommit(id);
             }
         }
 
@@ -221,7 +297,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         prevItemIdsRef.current = currIds;
-    }, [items, send]);
+    }, [items, send, waitForOutboundItemCommit]);
 
     // Keep host cart/state in sync with runtime behavior updates (e.g. addMeta -> inCart/visible).
     // Broadcast only when no item is being actively dragged.
@@ -255,30 +331,54 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // ── Outbound: selection changes ────────────────────────────
     const prevSelectedRef = useRef<string[]>([]);
+    const prevEditItemBroadcastRef = useRef<{ parentId: string | null; itemRef: Item | null }>({
+        parentId: null,
+        itemRef: null,
+    });
 
     useEffect(() => {
         const prev = new Set(prevSelectedRef.current);
         const curr = new Set(selectedItems);
 
-        console.log(curr);
         for (const id of curr) {
-            if (!prev.has(id)) send(OUTBOUND.ITEM_SELECTED, { id, item: items.find((i) => i.id === id)! });
+            if (prev.has(id)) continue;
+            const item = items.find((i) => i.id === id);
+            if (item) {
+                send(OUTBOUND.ITEM_SELECTED, { id, item });
+            }
         }
         for (const id of prev) {
             if (!curr.has(id)) send(OUTBOUND.ITEM_DESELECTED, { id });
         }
 
         prevSelectedRef.current = selectedItems;
-    }, [selectedItems, send]);
+    }, [selectedItems, items, send]);
 
 
     useEffect(() => {
         if (objectEditModeParentId) {
-            send(OUTBOUND.EDIT_ITEM_ON, { id: objectEditModeParentId, item: items.find((i) => i.id === objectEditModeParentId)! });
+            const item = items.find((i) => i.id === objectEditModeParentId);
+            if (!item) return;
+            const prevBroadcast = prevEditItemBroadcastRef.current;
+            if (prevBroadcast.parentId === objectEditModeParentId && prevBroadcast.itemRef === item) {
+                return;
+            }
+            prevEditItemBroadcastRef.current = {
+                parentId: objectEditModeParentId,
+                itemRef: item,
+            };
+            send(OUTBOUND.EDIT_ITEM_ON, { id: objectEditModeParentId, item });
         } else {
-            send(OUTBOUND.EDIT_ITEM_OFF, {});
+            const hadActiveEditItem = prevEditItemBroadcastRef.current.parentId !== null;
+            prevEditItemBroadcastRef.current = {
+                parentId: null,
+                itemRef: null,
+            };
+            if (hadActiveEditItem) {
+                send(OUTBOUND.EDIT_ITEM_OFF, {});
+            }
         }
-    }, [objectEditModeParentId, send]);
+    }, [objectEditModeParentId, items, send]);
 
     // ── Outbound: color change ─────────────────────────────────
     const prevColorRef = useRef(color);
