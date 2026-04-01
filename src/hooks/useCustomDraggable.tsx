@@ -1,6 +1,15 @@
 import * as THREE from "three";
 
-import { colliderBoxes, dropZoneBoxes, hasOverlapWithOthers, isZoneOccupied, useItems, zoneOccupants } from "../context/ItemsContext";
+import {
+    colliderBoxes,
+    computeDropZoneSnapPosition,
+    dropZoneBoxes,
+    hasOverlapWithOthers,
+    isDropZoneYCompatibleWithItem,
+    isZoneOccupied,
+    useItems,
+    zoneOccupants,
+} from "../context/ItemsContext";
 import { useEffect, useRef } from "react";
 
 import { DROP_ZONE } from "../config/config";
@@ -37,6 +46,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         setLastEdit,
         getObjectEditLockParentId,
         isObjectEditModeActive,
+        objectEditModeParentId,
         isItemEditable,
     } = useItems();
     const { lightingPreset } = useCustomization();
@@ -97,6 +107,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         for (const [zoneKey, entry] of dropZoneBoxes) {
             if (entry.parentId === activeItem.id) continue;
             if (!entry.zone.acceptTypes.includes(activeItem.zoneType)) continue;
+            if (!isDropZoneYCompatibleWithItem(entry, activeItem)) continue;
 
             if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey, activeItem.zoneType)) continue;
 
@@ -192,6 +203,9 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (!currentPoint) return;
             hasMoved.current = true;
             const activeItem = itemRef.current;
+            if (isObjectEditModeActive && objectEditModeParentId === activeItem.id) {
+                return;
+            }
             const { minY, maxY, minZ, maxZ } = activeItem;
 
             const delta = currentPoint.clone().sub(startMouse.current);
@@ -266,6 +280,12 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
 
             if (controls) (controls as any).enabled = !isObjectEditModeActive;
 
+            if (isObjectEditModeActive && objectEditModeParentId === activeItem.id) {
+                setMovingItemId?.(null);
+                hasMoved.current = false;
+                return;
+            }
+
             if (hasMoved.current) {
                 const hoveredZoneKey = findOverlappingDropZone();
                 const fallbackZoneKey = activeItem.movementMode === "zone-locked" ? originalZoneKey.current : null;
@@ -283,11 +303,24 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     const entry = dropZoneBoxes.get(targetZoneKey);
 
                     if (entry) {
-                        const snapPos: [number, number, number] = [
-                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[0]) ? entry.box.min.x : object.current.position.x,
-                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[1]) ? entry.box.min.y : object.current.position.y,
-                            !entry.zone.snapToZone || (entry.zone.snapToZone && entry.zone.snapToZone[2]) ? entry.box.min.z : object.current.position.z,
+                        const fallbackPosition: [number, number, number] = [
+                            object.current.position.x,
+                            object.current.position.y,
+                            object.current.position.z,
                         ];
+                        if (!isDropZoneYCompatibleWithItem(entry, activeItem, fallbackPosition)) {
+                            object.current.position.set(...originalPosition.current);
+                            editItem(activeItem.id, { position: [...originalPosition.current], targetZoneKey: originalZoneKey.current || undefined }, true, { previousPosition: releasePos });
+                            requestAnimationFrame(() => {
+                                restoreDragSnapshot(activeItem.id);
+                                setLastEdit((prev) => prev + 1);
+                            });
+                            setMovingItemId?.(null);
+                            hasMoved.current = false;
+                            return;
+                        }
+
+                        const snapPos = computeDropZoneSnapPosition(entry, fallbackPosition);
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
                         zoneOccupants.set(targetZoneKey, activeItem.id!);
                         editItem(activeItem.id, { position: snapPos, targetZoneKey }, true, { previousPosition: releasePos });
@@ -343,13 +376,16 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
         };
-    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit, isObjectEditModeActive]);
+    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit, isObjectEditModeActive, objectEditModeParentId]);
 
     const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
         if (!object.current || isViewOnly(lightingPreset)) return;
 
         e.stopPropagation();
         const activeItem = itemRef.current;
+        if (isObjectEditModeActive && objectEditModeParentId === activeItem.id) {
+            return;
+        }
         const lockParentId = getObjectEditLockParentId(activeItem.id);
         if (lockParentId || !isItemEditable(activeItem.id)) {
             return;

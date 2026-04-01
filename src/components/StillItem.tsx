@@ -208,10 +208,16 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   useEffect(() => {
     return () => {
-      // colliderBoxes.delete(item.id);
-      helpersBoxes.delete(item.id);
-    }
-  }, []);
+      if (!item.id) return;
+      if (isHelper) {
+        helpersBoxes.delete(item.id);
+        return;
+      }
+      if (createColliderBox) {
+        colliderBoxes.delete(item.id);
+      }
+    };
+  }, [createColliderBox, isHelper, item.id]);
 
   const [processedBehaviors, setProcessedBehaviors] = React.useState<any[]>([]);
   const distanceLines = React.useMemo<Array<{
@@ -594,6 +600,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
           const child = behavior.items?.[0]; // Per ora assumiamo un solo child, da estendere se necessario
+          const behaviorChildRuntimeId = child
+            ? `${item.id ?? "item"}-bh-${index}-${child.id ?? child.model ?? "child"}`
+            : null;
 
 
           return (
@@ -649,9 +658,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
 
                   {behavior.content?.connectedInfo ? (
-                    <InfoOverlay text={behavior.content?.connectedInfo} target={[child.position[0], child.position[1], child.position[2]]} open={lightingPreset === "none"}>
+                    <InfoOverlay text={behavior.content?.connectedInfo} target={[child.position[0], child.position[1], child.position[2]]}>
                       <StillItem
-                        item={{ ...child, selected: item.selected }}
+                        item={{ ...child, id: behaviorChildRuntimeId ?? child.id, selected: item.selected }}
                         position={child.position}
                         color={color}
                         displayOpacity={displayOpacity}
@@ -662,7 +671,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
                   ) : (
                     <StillItem
-                      item={{ ...child, selected: item.selected }}
+                      item={{ ...child, id: behaviorChildRuntimeId ?? child.id, selected: item.selected }}
                       position={child.position}
                       color={color}
                       displayOpacity={displayOpacity}

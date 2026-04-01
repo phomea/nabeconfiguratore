@@ -3,6 +3,7 @@ import * as THREE from "three";
 import React, { useLayoutEffect, useRef } from "react";
 import {
   dropZoneBoxes,
+  isDropZoneYCompatibleWithItem,
   isZoneOccupied,
   useItems,
 } from "../context/ItemsContext";
@@ -100,10 +101,16 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     return isZoneOccupied(entry, excludeIds, items, zoneKey, activeItem?.zoneType);
   }, [zoneKey, activeItemId, activeItem?.zoneType, movingItemId, lastEdit, hasSize, items]);
 
+  const isPlacementCompatible = React.useMemo(() => {
+    if (!hasSize || !activeItem) return true;
+    const entry = dropZoneBoxes.get(zoneKey);
+    if (!entry) return false;
+    return isDropZoneYCompatibleWithItem(entry, activeItem);
+  }, [zoneKey, activeItem, lastEdit, hasSize]);
 
 
   const isHovered = hoveredDropZoneKey === zoneKey;
-  const showVisual = !!activeItem && !!isCompatible && !isOccupied && hasSize;
+  const showVisual = !!activeItem && !!isCompatible && isPlacementCompatible && !isOccupied && hasSize;
 
 
   if (!showVisual) return null;

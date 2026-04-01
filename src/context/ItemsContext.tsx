@@ -166,6 +166,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // Force one extra render right after drag end so UI helpers/quotes
         // read the already-updated spatial maps (collider/helpers/dropzones).
         if (prevMovingItemIdRef.current && movingItemId === null) {
+            // Purge possible stale transient entries (e.g. behavior-driven mounts)
+            // and let components repopulate fresh spatial maps on the next tick.
+            colliderBoxes.clear();
+            helpersBoxes.clear();
             setLastEdit(prev => prev + 1);
         }
         prevMovingItemIdRef.current = movingItemId;
@@ -451,6 +455,15 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                             translatedHelperIds.add(helperId);
                         }
 
+                        // Keep collider boxes of moved runtime subtrees (child ids) aligned too.
+                        // Without this, scene-level quote lines can remain in previous positions.
+                        for (const [colliderId, colliderBox] of colliderBoxes) {
+                            if (movedItemIds.has(colliderId)) continue;
+                            const belongsToMovedTree = movedItemPrefixes.some((prefix) => colliderId.startsWith(prefix));
+                            if (!belongsToMovedTree) continue;
+                            colliderBox.translate(deltaVec);
+                        }
+
                         if (descendants.size > 0) {
                             updatedItems = updatedItems.map(item => {
                                 if (!descendants.has(item.id)) return item;
@@ -502,8 +515,11 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (options?.targetZoneKey) {
             const entry = dropZoneBoxes.get(options.targetZoneKey);
             if (entry && item.zoneType && entry.zone.acceptTypes.includes(item.zoneType)) {
-                if (!isZoneOccupied(entry, [], itemsRef.current, options.targetZoneKey, item.zoneType)) {
-                    position = [entry.box.min.x, entry.box.min.y, entry.box.min.z];
+                if (
+                    !isZoneOccupied(entry, [], itemsRef.current, options.targetZoneKey, item.zoneType) &&
+                    isDropZoneYCompatibleWithItem(entry, item, position as [number, number, number])
+                ) {
+                    position = computeDropZoneSnapPosition(entry, position as [number, number, number]);
                     placedZoneKey = options.targetZoneKey;
                 }
             }
@@ -511,7 +527,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         // Auto-placement: if no target zone was resolved and item has a zoneType
         if (!placedZoneKey && item.zoneType) {
-            const zones = findAvailableZones(item.zoneType, itemsRef.current);
+            const zones = findAvailableZones(item.zoneType, itemsRef.current, undefined, item);
             if (zones.length > 0) {
                 position = zones[0].worldPosition;
                 placedZoneKey = zones[0].zoneKey;
@@ -787,6 +803,11 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     const snapItemToZone = React.useCallback((itemId: string, zoneKey: string): boolean => {
+        const activeObjectEditParentId = objectEditModeParentIdRef.current;
+        if (activeObjectEditParentId && activeObjectEditParentId === itemId) {
+            return false;
+        }
+
         const sceneItems = itemsRef.current;
         const activeItem = sceneItems.find((sceneItem) => sceneItem.id === itemId);
         if (!activeItem || !activeItem.zoneType) return false;
@@ -800,17 +821,17 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             return false;
         }
 
+        const currentPosition = (activeItem.position ?? [0, 0, 0]) as [number, number, number];
+        if (!isDropZoneYCompatibleWithItem(entry, activeItem, currentPosition)) {
+            return false;
+        }
+
         const occupiedZoneKeys = [...zoneOccupants.entries()]
             .filter(([, occupantId]) => occupantId === itemId)
             .map(([occupiedZoneKey]) => occupiedZoneKey);
         occupiedZoneKeys.forEach((occupiedZoneKey) => zoneOccupants.delete(occupiedZoneKey));
 
-        const currentPosition = (activeItem.position ?? [0, 0, 0]) as [number, number, number];
-        const snapPos: [number, number, number] = [
-            !entry.zone.snapToZone || entry.zone.snapToZone[0] ? entry.box.min.x : currentPosition[0],
-            !entry.zone.snapToZone || entry.zone.snapToZone[1] ? entry.box.min.y : currentPosition[1],
-            !entry.zone.snapToZone || entry.zone.snapToZone[2] ? entry.box.min.z : currentPosition[2],
-        ];
+        const snapPos = computeDropZoneSnapPosition(entry, currentPosition);
 
         zoneOccupants.set(zoneKey, itemId);
         editItem(itemId, { position: snapPos, selected: false, targetZoneKey: zoneKey }, true, { previousPosition: currentPosition });
@@ -933,6 +954,48 @@ const getBoxOverlapSize = (a: THREE.Box3, b: THREE.Box3): [number, number, numbe
     const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
     const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
     return [overlapX, overlapY, overlapZ];
+};
+
+const AXIS_CONSTRAINT_EPS = 0.0005;
+
+const isAxisWithinBounds = (value: number, min?: number, max?: number): boolean => {
+    if (typeof min === "number" && value < min - AXIS_CONSTRAINT_EPS) return false;
+    if (typeof max === "number" && value > max + AXIS_CONSTRAINT_EPS) return false;
+    return true;
+};
+
+const computeDropZoneSnapPosition = (
+    entry: DropZoneEntry,
+    fallbackPosition: [number, number, number],
+): [number, number, number] => {
+    const snapToZone = entry.zone.snapToZone;
+    return [
+        !snapToZone || snapToZone[0] ? entry.box.min.x : fallbackPosition[0],
+        !snapToZone || snapToZone[1] ? entry.box.min.y : fallbackPosition[1],
+        !snapToZone || snapToZone[2] ? entry.box.min.z : fallbackPosition[2],
+    ];
+};
+
+const isDropZoneYCompatibleWithItem = (
+    entry: DropZoneEntry,
+    item: Pick<Item, "position" | "minY" | "maxY">,
+    fallbackPosition?: [number, number, number],
+): boolean => {
+    const hasLockedY =
+        typeof item.minY === "number" &&
+        typeof item.maxY === "number" &&
+        Math.abs(item.maxY - item.minY) <= AXIS_CONSTRAINT_EPS;
+
+    // Enforce Y compatibility only for items that are explicitly locked on Y
+    // (e.g. base cubi with minY === maxY). For the others, drop zones can still
+    // dictate placement even if their generic drag bounds are wider.
+    if (!hasLockedY) {
+        return true;
+    }
+
+    const basePosition = fallbackPosition ?? (item.position ?? [0, 0, 0]) as [number, number, number];
+    const snapPosition = computeDropZoneSnapPosition(entry, basePosition);
+    return isAxisWithinBounds(snapPosition[1], item.minY, item.maxY);
 };
 
 /** Collect recursively all items anchored in drop zones whose parent chain starts from `parentId`. */
@@ -1234,17 +1297,20 @@ const findAvailableZones = (
     zoneType: string,
     sceneItems: Item[] = [],
     excludeItemId?: string,
+    candidateItem?: Pick<Item, "position" | "minY" | "maxY">,
 ): Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> => {
     const available: Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }> = [];
     const excludeIds = excludeItemId ? [excludeItemId] : [];
+    const fallbackPosition = (candidateItem?.position ?? [0, 0, 0]) as [number, number, number];
 
     for (const [zoneKey, entry] of dropZoneBoxes) {
         if (!entry.zone.acceptTypes.includes(zoneType)) continue;
         if (isZoneOccupied(entry, excludeIds, sceneItems, zoneKey, zoneType)) continue;
+        if (candidateItem && !isDropZoneYCompatibleWithItem(entry, candidateItem, fallbackPosition)) continue;
 
         available.push({
             zoneKey,
-            worldPosition: [entry.box.min.x, entry.box.min.y, entry.box.min.z],
+            worldPosition: computeDropZoneSnapPosition(entry, fallbackPosition),
             zone: entry.zone,
         });
     }
@@ -1305,4 +1371,15 @@ const hasOverlapWithOthers = (
 };
 
 
-export { colliderBoxes, helpersBoxes, dropZoneBoxes, zoneOccupants, isZoneOccupied, computeBoundingBox, hasOverlapWithOthers, findAvailableZones };
+export {
+    colliderBoxes,
+    helpersBoxes,
+    dropZoneBoxes,
+    zoneOccupants,
+    isZoneOccupied,
+    computeBoundingBox,
+    hasOverlapWithOthers,
+    findAvailableZones,
+    computeDropZoneSnapPosition,
+    isDropZoneYCompatibleWithItem,
+};
