@@ -290,11 +290,11 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                         ];
                         object.current.position.set(snapPos[0], snapPos[1], snapPos[2]);
                         zoneOccupants.set(targetZoneKey, activeItem.id!);
-                        editItem(activeItem.id, { position: snapPos }, true, { previousPosition: releasePos });
+                        editItem(activeItem.id, { position: snapPos, targetZoneKey }, true, { previousPosition: releasePos });
                         // Force a final snap commit on next frame to prevent stale UI/helper anchors
                         // if any in-flight drag updates land after pointer-up.
                         requestAnimationFrame(() => {
-                            editItem(activeItem.id, { position: snapPos }, true, { previousPosition: snapPos });
+                            editItem(activeItem.id, { position: snapPos, targetZoneKey }, true, { previousPosition: snapPos });
                         });
                         if (isFallbackSnapBack) {
                             requestAnimationFrame(() => {
@@ -306,7 +306,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     } else if (activeItem.movementMode === "zone-locked") {
                         // Fallback safety: keep logical and visual position aligned.
                         object.current.position.set(...originalPosition.current);
-                        editItem(activeItem.id, { position: [...originalPosition.current] }, true, { previousPosition: releasePos });
+                        editItem(activeItem.id, { position: [...originalPosition.current], targetZoneKey: originalZoneKey.current || undefined }, true, { previousPosition: releasePos });
                         requestAnimationFrame(() => {
                             restoreDragSnapshot(activeItem.id);
                             setLastEdit((prev) => prev + 1);
@@ -315,7 +315,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                 } else if (activeItem.movementMode === "zone-locked") {
                     // Not over a valid zone: return to original position
                     object.current.position.set(...originalPosition.current);
-                    editItem(activeItem.id, { position: [...originalPosition.current] }, true, { previousPosition: releasePos });
+                    editItem(activeItem.id, { position: [...originalPosition.current], targetZoneKey: originalZoneKey.current || undefined }, true, { previousPosition: releasePos });
                     requestAnimationFrame(() => {
                         restoreDragSnapshot(activeItem.id);
                         setLastEdit((prev) => prev + 1);
@@ -328,7 +328,7 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
                     const newY = snapToGrid(object.current.position.y, snaps![1]);
                     const newZ = snapToGrid(object.current.position.z, snaps![2] ?? 1);
                     object.current.position.set(newX, newY, newZ);
-                    editItem(activeItem.id, { position: [newX, newY, newZ] }, true, { previousPosition: releasePos });
+                    editItem(activeItem.id, { position: [newX, newY, newZ], targetZoneKey: undefined }, true, { previousPosition: releasePos });
                     // setLastEdit((prev) => prev + 1);
                 }
             }

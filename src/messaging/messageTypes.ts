@@ -22,6 +22,7 @@ export const INBOUND = {
   GET_AVAILABLE_ZONES: `${MSG_PREFIX}getAvailableZones`,
   BATCH_DROP: `${MSG_PREFIX}batchDrop`,
   HEALTH: `${MSG_PREFIX}health`,
+  SCREENSHOT: `${MSG_PREFIX}screenshot`,
 } as const;
 
 // ── Outbound message types (configurator → parent) ─────────────
@@ -45,6 +46,7 @@ export const OUTBOUND = {
   ITEM_ADD_FAILED: `${MSG_PREFIX}itemAddFailed`,
   ERROR: `${MSG_PREFIX}error`,
   HEALTH_OK: `${MSG_PREFIX}healthOk`,
+  SCREENSHOT: `${MSG_PREFIX}screenshot`,
 } as const;
 
 // ── Inbound payload types ──────────────────────────────────────
@@ -76,10 +78,17 @@ export interface InboundPayloads {
   [INBOUND.CLEAR_SCENE]: Record<string, never>;
   [INBOUND.EDIT_ITEM_OFF]: Record<string, never>;
   [INBOUND.BATCH_DROP]: {
-    items: Array<Item & { variant?: number; variants?: Partial<Item>[]; targetZoneKey?: string }>;
+    items: Array<
+      Item & {
+        variant?: number;
+        variants?: Partial<Item>[];
+        targetZoneKey?: string;
+      }
+    >;
   };
   [INBOUND.GET_AVAILABLE_ZONES]: { types: string[] };
   [INBOUND.HEALTH]: Record<string, never>;
+  [INBOUND.SCREENSHOT]: Record<string, never>;
 }
 
 // ── Outbound payload types ─────────────────────────────────────
@@ -99,9 +108,16 @@ export interface OutboundPayloads {
   [OUTBOUND.LIGHTING_CHANGED]: { preset: string };
   [OUTBOUND.CAMERA_CHANGED]: { type: "perspective" | "orthographic" };
   [OUTBOUND.SCENE_CLEARED]: { timestamp: number };
-  [OUTBOUND.SCENE_STATE]: { items: Item[] };
+  [OUTBOUND.SCENE_STATE]: { items: Item[]; color: "wood" | "white" };
   [OUTBOUND.AVAILABLE_ZONES]: {
-    zones: Record<string, Array<{ zoneKey: string; worldPosition: [number, number, number]; zone: DropZone }>>;
+    zones: Record<
+      string,
+      Array<{
+        zoneKey: string;
+        worldPosition: [number, number, number];
+        zone: DropZone;
+      }>
+    >;
   };
   [OUTBOUND.BATCH_DROP_COMPLETE]: {
     results: Array<{ item: string; ok: boolean }>;
@@ -111,4 +127,5 @@ export interface OutboundPayloads {
   [OUTBOUND.ITEM_ADD_FAILED]: { item: string; reason: string };
   [OUTBOUND.ERROR]: { message: string; code?: string };
   [OUTBOUND.HEALTH_OK]: { timestamp: number };
+  [OUTBOUND.SCREENSHOT]: { dataUrl: string };
 }

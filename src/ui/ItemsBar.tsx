@@ -27,9 +27,8 @@ const ItemsBar = ({ isVisible = true }: ItemsBarProps) => {
         const getListFrom = (items: Partial<Item>[]): Partial<Item>[] => {
             let list: Partial<Item>[] = [];
             items.forEach(item => {
-                const isVisible = item.meta?.visible !== false;
                 const isInCart = item.meta?.inCart !== false;
-                if (item.model && item.type !== "object" && isVisible && isInCart) {
+                if (item.model && item.type !== "object" && isInCart) {
                     list.push(item);
                 }
                 if (item.items && item.type === "object") {

@@ -5,7 +5,7 @@ import { COLORS, UI } from "../config/config";
 import { Pencil1Outlined, RefreshCircle1ClockwiseBulk, SlidersHorizontalSquare2Outlined, Trash3Outlined } from "@lineiconshq/free-icons";
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ThreeElements, useLoader } from "@react-three/fiber";
-import { colliderBoxes, dropZoneBoxes, isZoneOccupied, useItems } from "../context/ItemsContext";
+import { colliderBoxes, dropZoneBoxes, isZoneOccupied, zoneOccupants, useItems } from "../context/ItemsContext";
 
 import { DimensionsHelper } from "./DimensionHelper";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
@@ -155,6 +155,8 @@ const MovingItem = ({ item }: MovingItemProps) => {
           if (entry.parentId === selectedItem.id) continue;
           if (!entry.zone.acceptTypes.includes(selectedItem.zoneType)) continue;
           if (isZoneOccupied(entry, [selectedItem.id], items, zoneKey, selectedItem.zoneType)) continue;
+          // Skip the zone the item already occupies (avoid deselecting on click)
+          if (zoneOccupants.get(zoneKey) === selectedItem.id) continue;
 
           const hit = e.ray.intersectBox(entry.box.clone().expandByScalar(0.005), new THREE.Vector3());
           if (!hit) continue;

@@ -3,10 +3,11 @@ import type { InboundPayloads, OutboundPayloads } from "../messaging";
 import React, { createContext, useContext, useEffect, useRef } from "react";
 
 import type { Item } from "../types/Item";
+import { findAvailableZones } from "./ItemsContext";
 import { useCameraContext } from "./CameraContext";
 import { useCustomization } from "./CustomizationContext";
 import { useItems } from "./ItemsContext";
-import { findAvailableZones } from "./ItemsContext";
+import { screenshotRef } from "../utils/screenshotRef";
 import useWindowMessages from "../hooks/useWindowMessages";
 
 // ── Context type ───────────────────────────────────────────────
@@ -37,11 +38,21 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     // Stable refs for handler closures
     const itemsRef = useRef(items);
     itemsRef.current = items;
+    const colorRef = useRef(color);
+    colorRef.current = color;
 
     // ── Wrap handler with error reporting ──────────────────────
-    const safeHandler = <T,>(handler: (payload: T) => void) => (payload: T) => {
+    const safeHandler = <T,>(handler: (payload: T) => void | Promise<void>) => (payload: T) => {
         try {
-            handler(payload);
+            const result = handler(payload);
+            if (result instanceof Promise) {
+                result.catch((err) => {
+                    send(OUTBOUND.ERROR, {
+                        message: err instanceof Error ? err.message : String(err),
+                        code: "HANDLER_ERROR",
+                    });
+                });
+            }
         } catch (err) {
             send(OUTBOUND.ERROR, {
                 message: err instanceof Error ? err.message : String(err),
@@ -93,7 +104,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         unsubs.push(on(INBOUND.REMOVE_ITEM, safeHandler((payload: InboundPayloads[typeof INBOUND.REMOVE_ITEM]) => {
-            alert("Rimuovi " + payload.id);
+            // alert("Rimuovi " + payload.id);
             removeItem(payload.id);
         })));
 
@@ -133,7 +144,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         })));
 
         unsubs.push(on(INBOUND.GET_SCENE_STATE, safeHandler(() => {
-            send(OUTBOUND.SCENE_STATE, { items: itemsRef.current });
+            send(OUTBOUND.SCENE_STATE, { items: itemsRef.current, color: colorRef.current });
         })));
 
         unsubs.push(on(INBOUND.SET_SCENE_STATE, safeHandler((payload: InboundPayloads[typeof INBOUND.SET_SCENE_STATE]) => {
@@ -153,6 +164,20 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             exitObjectEditMode();
         })));
 
+        unsubs.push(on(INBOUND.SCREENSHOT, safeHandler(async () => {
+            const takeFn = screenshotRef.current;
+            if (!takeFn) {
+                send(OUTBOUND.ERROR, { message: 'Screenshot not available', code: 'SCREENSHOT_ERROR' });
+                return;
+            }
+            const dataUrl = await takeFn();
+            if (!dataUrl) {
+                send(OUTBOUND.ERROR, { message: 'Scene is empty', code: 'SCREENSHOT_EMPTY' });
+                return;
+            }
+            send(OUTBOUND.SCREENSHOT, { dataUrl });
+        })));
+
         unsubs.push(on(INBOUND.GET_AVAILABLE_ZONES, safeHandler((payload: InboundPayloads[typeof INBOUND.GET_AVAILABLE_ZONES]) => {
             const zones: Record<string, ReturnType<typeof findAvailableZones>> = {};
             for (const type of payload.types) {
@@ -168,6 +193,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     // ── Outbound: item add/remove tracking ─────────────────────
     const prevItemIdsRef = useRef<Set<string>>(new Set());
     const isFirstItemsRender = useRef(true);
+    const hasBroadcastedSceneStateRef = useRef(false);
 
     useEffect(() => {
         if (isFirstItemsRender.current) {
@@ -196,6 +222,17 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
 
         prevItemIdsRef.current = currIds;
     }, [items, send]);
+
+    // Keep host cart/state in sync with runtime behavior updates (e.g. addMeta -> inCart/visible).
+    // Broadcast only when no item is being actively dragged.
+    useEffect(() => {
+        if (!hasBroadcastedSceneStateRef.current) {
+            hasBroadcastedSceneStateRef.current = true;
+            return;
+        }
+        if (movingItemId) return;
+        send(OUTBOUND.SCENE_STATE, { items, color: colorRef.current });
+    }, [items, movingItemId, send]);
 
     // ── Outbound: item moved (only on drop, not during drag) ───
     const prevMovingRef = useRef(movingItemId);

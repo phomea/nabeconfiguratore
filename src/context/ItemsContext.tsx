@@ -534,12 +534,16 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         const newId = item.id || createRuntimeId();
         const childIdPrefix = `${newId}-child-`;
+        const runtimeChildId = (kind: "i" | "h", idx: number) =>
+            `${childIdPrefix}${kind}-${idx}-${Math.random().toString(36).slice(2, 8)}`;
         const newItem: Item = {
             ...item,
             id: newId,
             position: position as [number, number, number],
-            items: item.items ? item.items.map((child, idx) => ({ ...child, id: child.id || `${childIdPrefix}i-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
-            helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: child.id || `${childIdPrefix}h-${idx}-${Math.random().toString(36).slice(2, 8)}` })) : [],
+            targetZoneKey: placedZoneKey || undefined,
+            // Always generate runtime-unique nested ids to avoid collisions in spatial maps.
+            items: item.items ? item.items.map((child, idx) => ({ ...child, id: runtimeChildId("i", idx) })) : [],
+            helpers: item.helpers ? item.helpers.map((child, idx) => ({ ...child, id: runtimeChildId("h", idx) })) : [],
             dropZones: item.dropZones ? [...item.dropZones] : undefined,
         };
 
@@ -550,6 +554,10 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setPrevState(prev => [...prev, itemsRef.current]);
         setItems(prevItems => [...prevItems, newItem]);
         setLastEdit(prev => prev + 1);
+        // Run a second behavior pass on next frame, after helper/collider maps are populated.
+        requestAnimationFrame(() => {
+            setLastEdit(prev => prev + 1);
+        });
         return newId;
     }, []);
 
@@ -805,7 +813,7 @@ export const ItemsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ];
 
         zoneOccupants.set(zoneKey, itemId);
-        editItem(itemId, { position: snapPos, selected: false }, true, { previousPosition: currentPosition });
+        editItem(itemId, { position: snapPos, selected: false, targetZoneKey: zoneKey }, true, { previousPosition: currentPosition });
         setSelectedItems((prevSelected) => prevSelected.filter((selectedId) => selectedId !== itemId));
         setHoveredDropZoneKey(null);
         return true;

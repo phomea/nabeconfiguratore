@@ -23,6 +23,10 @@ import { useCustomization } from "../context/CustomizationContext";
 const findItemById = (id: string, list: Item[]): Item | undefined => {
   for (const it of list) {
     if (it.id === id) return it;
+    if (it.items) {
+      const found = findItemById(id, it.items as Item[]);
+      if (found) return found;
+    }
     if (it.helpers) {
       const found = findItemById(id, it.helpers as Item[]);
       if (found) return found;
@@ -181,16 +185,20 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     );
     testBox.expandByVector(new THREE.Vector3(scale[0], scale[1], scale[2]));
 
-    const overlap = hasOverlapWithOthers(item.id, testBox, boxesToCollide);
-    if (!overlap) {
+    const overlaps = hasOverlapWithOthers(item.id, testBox, boxesToCollide, true) as string[] | null;
+    if (!overlaps || overlaps.length === 0) {
       return null;
     }
 
 
-    const objCollided = findItemById(overlap, items);
-    if (objCollided && behavior.rules.targets?.includes(objCollided.model)) {
-      return returnObject ? objCollided : overlap;
+    for (const overlapId of overlaps) {
+      const objCollided = findItemById(overlapId, items);
+      const collidedModel = objCollided?.model;
+      if (objCollided && typeof collidedModel === "string" && behavior.rules.targets?.includes(collidedModel)) {
+        return returnObject ? objCollided : overlapId;
+      }
     }
+
     return null;
   }
 
@@ -321,7 +329,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
   useEffect(() => {
     if (!item.behaviors) return;
-    const results = [];
+    const results: any[] = [];
     const e = [];
     const addMetaSelfUpdates: Record<string, ItemMetaValue> = {};
     const addMetaChildUpdates = new Map<number, Record<string, ItemMetaValue>>();
@@ -351,12 +359,12 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
     behaviorsToProcess.forEach((behavior, index) => {
       if (behavior.type === "addItem") {
         const result = processBehavior(behavior, helpersBoxes);
-        results.push(result);
+        results[index] = result;
       }
 
       if (behavior.type === "checkCollision") {
         const result = processBehavior(behavior, colliderBoxes);
-        results.push(!result);
+        results[index] = !result;
         if (!result) {
           e.push(behavior);
         }
@@ -364,7 +372,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
       if (behavior.type === "checkHelper") {
         // console.log("Processing checkCollision for item", item.id, "behavior", behavior);
         const result = processBehavior(behavior, helpersBoxes, false, behavior.rules.scale ?? [0, 0, 0]);
-        results.push(!result);
+        results[index] = !result;
         if (!result) {
           e.push(behavior);
         }
@@ -373,6 +381,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
 
       if (behavior.type === "addMeta") {
         const result = processBehavior(behavior, colliderBoxes);
+        results[index] = result;
         const metaKey = behavior.rules.key;
         const nextValue = result ? behavior.rules.onSuccess : behavior.rules.onFail;
 
@@ -395,7 +404,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         });
 
 
-        results.push(!result);
+        results[index] = !result;
         if (!result) {
           e.push(behavior);
         }

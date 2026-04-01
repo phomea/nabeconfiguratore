@@ -7,6 +7,8 @@ import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import PerformanceStatsCollector from './components/PerformanceStatsCollector'
+import { colliderBoxes } from './context/ItemsContext'
+import { screenshotRef } from './utils/screenshotRef'
 import { cameraConfig } from './config/camera'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
@@ -14,6 +16,130 @@ import { useItems } from './context/ItemsContext'
 import { usePerformanceDebug } from './context/PerformanceDebugContext'
 
 const Scene3D = lazy(() => import('./Scene3D'))
+
+const SCREENSHOT_SIZE = 2048
+
+function ScreenshotProvider() {
+  const get = useThree((s) => s.get)
+  const gl = useThree((s) => s.gl)
+  const camera = useThree((s) => s.camera)
+  const invalidate = useThree((s) => s.invalidate)
+  const size = useThree((s) => s.size)
+
+  useEffect(() => {
+    screenshotRef.current = () => {
+      // Compute bounding box using colliderBoxes (same source as Scene3D)
+      const box = new THREE.Box3()
+      let hasBox = false
+      for (const collider of colliderBoxes.values()) {
+        if (!hasBox) {
+          box.copy(collider)
+          hasBox = true
+        } else {
+          box.union(collider)
+        }
+      }
+      if (!hasBox) return Promise.resolve(null)
+
+      const center = box.getCenter(new THREE.Vector3())
+      const bboxSize = box.getSize(new THREE.Vector3())
+      const maxDim = Math.max(bboxSize.x, bboxSize.y, bboxSize.z)
+
+      // Save current state
+      const controls = get().controls
+      const savedPosition = camera.position.clone()
+      const savedQuaternion = camera.quaternion.clone()
+      const savedAspect = camera.isPerspectiveCamera ? camera.aspect : null
+      const savedLeft = camera.left
+      const savedRight = camera.right
+      const savedTop = camera.top
+      const savedBottom = camera.bottom
+      const savedControlsTarget = controls?.target?.clone()
+      const savedControlsEnabled = controls?.enabled
+
+      // Disable controls so they don't override camera in the render frame
+      if (controls) controls.enabled = false
+
+      // Make camera square aspect for centered framing
+      if (camera.isPerspectiveCamera) {
+        camera.aspect = 1
+        const fov = camera.fov * (Math.PI / 180)
+        const dist = (maxDim / 2) / Math.tan(fov / 2) * 2.0
+        camera.position.set(center.x, center.y + maxDim * 0.15, center.z + dist)
+        camera.lookAt(center)
+        camera.updateProjectionMatrix()
+      } else {
+        const halfSize = maxDim * 1.0
+        camera.left = -halfSize
+        camera.right = halfSize
+        camera.top = halfSize
+        camera.bottom = -halfSize
+        camera.position.set(center.x, center.y + maxDim * 0.15, center.z + maxDim * 2.5)
+        camera.lookAt(center)
+        camera.updateProjectionMatrix()
+      }
+
+      // Also update controls target so it doesn't fight
+      if (controls) {
+        controls.target.copy(center)
+        controls.update()
+      }
+
+      // Resize renderer to square temporarily
+      const savedRendererSize = new THREE.Vector2()
+      gl.getSize(savedRendererSize)
+      gl.setSize(SCREENSHOT_SIZE, SCREENSHOT_SIZE, false)
+
+      // Trigger a full render pass (including EffectComposer, AO, etc.)
+      invalidate()
+
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            // Capture the now-square canvas
+            const srcCanvas = gl.domElement
+            const offscreen = document.createElement('canvas')
+            offscreen.width = SCREENSHOT_SIZE
+            offscreen.height = SCREENSHOT_SIZE
+            const ctx = offscreen.getContext('2d')
+            ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, SCREENSHOT_SIZE, SCREENSHOT_SIZE)
+            const dataUrl = offscreen.toDataURL('image/png')
+
+            // Restore renderer size
+            gl.setSize(savedRendererSize.x, savedRendererSize.y, false)
+
+            // Restore camera
+            camera.position.copy(savedPosition)
+            camera.quaternion.copy(savedQuaternion)
+            if (camera.isPerspectiveCamera && savedAspect !== null) {
+              camera.aspect = savedAspect
+            } else {
+              camera.left = savedLeft
+              camera.right = savedRight
+              camera.top = savedTop
+              camera.bottom = savedBottom
+            }
+            camera.updateProjectionMatrix()
+
+            // Restore controls
+            if (controls) {
+              controls.enabled = savedControlsEnabled
+              if (savedControlsTarget) controls.target.copy(savedControlsTarget)
+              controls.update()
+            }
+            invalidate()
+
+            resolve(dataUrl)
+          })
+        })
+      })
+    }
+
+    return () => { screenshotRef.current = null }
+  }, [gl, camera, invalidate, get, size])
+
+  return null
+}
 
 function InvalidateOnDprChange({ dpr }) {
   const invalidate = useThree((s) => s.invalidate)
@@ -277,6 +403,7 @@ function App() {
         alpha: false,
         antialias: performanceProfile.canvas.antialias,
         stencil: false,
+        preserveDrawingBuffer: true,
         physicallyCorrectLights: true,
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
@@ -293,6 +420,7 @@ function App() {
       onPointerUp={handlePointerUp}
     >
       <InvalidateOnDprChange dpr={activeCanvasDpr} />
+      <ScreenshotProvider />
       <CameraManager />
       <PerformanceStatsCollector />
       <Suspense fallback={null}>

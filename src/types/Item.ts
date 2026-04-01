@@ -121,6 +121,7 @@ export type Item = {
 
   movementMode?: "free" | "zone-locked";
   zoneType?: string;
+  targetZoneKey?: string;
   dropZones?: DropZone[];
 } & ItemTransform &
   IItemInfo;
