@@ -7,7 +7,7 @@ import { COLLISION, COLORS, MATERIALS, UI } from "../config/config";
 import { Item, ItemMeta, ItemMetaValue } from "../types/Item";
 import { MODEL_BASE_PATH, WOOD_TEXTURES } from "../config/assets";
 import React, { useEffect, useRef } from "react";
-import { ThreeElements, useFrame, useLoader } from "@react-three/fiber";
+import { ThreeElements, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { colliderBoxes, computeBoundingBox, hasOverlapWithOthers, helpersBoxes, useItems } from "../context/ItemsContext";
 
 import { DimensionLine } from "./DimensionLine";
@@ -113,6 +113,7 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   const clonedScene = React.useMemo(() => gltf?.scene.clone(true), [gltf?.scene]);
 
   const { color: customizationColor, lightingPreset } = useCustomization();
+  const invalidate = useThree((state) => state.invalidate);
 
   const woodTexture = useTexture(WOOD_TEXTURES);
 
@@ -132,7 +133,9 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   // materials on every pointer move during drag. `color` already changes when
   // errors state changes (which is driven by behavior processing on lastEdit).
   React.useEffect(() => {
-    clonedScene?.traverse((child) => {
+    if (!clonedScene) return;
+
+    clonedScene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
@@ -158,7 +161,8 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         mesh.material = mat;
       }
     });
-  }, [clonedScene, customizationColor, woodTexture, color, emissiveColor, emissiveIntensity, clampedOpacity]);
+    invalidate();
+  }, [clonedScene, customizationColor, woodTexture, color, emissiveColor, emissiveIntensity, clampedOpacity, invalidate]);
 
 
   const processBehavior = (behavior: any, boxesToCollide, returnObject = false, scale: number[] = [0, 0, 0]) => {
