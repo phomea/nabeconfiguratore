@@ -26,10 +26,11 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
 )
 
 const QUOTE_LINE_GROUP_EPSILON = 0.01
-const QUOTE_LINE_SIDE_OFFSET = 0.05
+const QUOTE_LINE_SCREEN_X_EPSILON = 0.06
+const QUOTE_LINE_SIDE_OFFSET = 0.2
 
-const quantizeQuoteValue = (value) =>
-    Math.round(value / QUOTE_LINE_GROUP_EPSILON) * QUOTE_LINE_GROUP_EPSILON
+const quantizeQuoteValue = (value, step = QUOTE_LINE_GROUP_EPSILON) =>
+    Math.round(value / step) * step
 
 const distributeOverlappingQuoteLines = (lines) => {
     const groupedVerticalLines = new Map()
@@ -46,12 +47,9 @@ const distributeOverlappingQuoteLines = (lines) => {
         const isVertical = dy > QUOTE_LINE_GROUP_EPSILON && dx < QUOTE_LINE_GROUP_EPSILON && dz < QUOTE_LINE_GROUP_EPSILON
         if (!isVertical) return
 
-        const bottomY = Math.min(line.from.y, line.to.y)
-        const groupKey = [
-            quantizeQuoteValue(line.from.x),
-            quantizeQuoteValue(line.from.z),
-            quantizeQuoteValue(bottomY),
-        ].join(':')
+        // The camera stays on a frontal view, so visual overlap for vertical quotes
+        // is determined mainly by their screen-space X position.
+        const groupKey = `${quantizeQuoteValue(line.from.x, QUOTE_LINE_SCREEN_X_EPSILON)}`
 
         if (!groupedVerticalLines.has(groupKey)) {
             groupedVerticalLines.set(groupKey, [])
@@ -66,7 +64,11 @@ const distributeOverlappingQuoteLines = (lines) => {
         const orderedIndexes = [...groupIndexes].sort((a, b) => {
             const aTop = Math.max(linesWithOffsets[a].from.y, linesWithOffsets[a].to.y)
             const bTop = Math.max(linesWithOffsets[b].from.y, linesWithOffsets[b].to.y)
-            return aTop - bTop
+            if (Math.abs(aTop - bTop) > QUOTE_LINE_GROUP_EPSILON) {
+                return aTop - bTop
+            }
+
+            return linesWithOffsets[a].from.z - linesWithOffsets[b].from.z
         })
 
         const centerIndex = (orderedIndexes.length - 1) / 2
