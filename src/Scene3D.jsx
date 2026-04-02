@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
 import { Box, OrbitControls } from '@react-three/drei'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { colliderBoxes, dropZoneBoxes, useItems } from './context/ItemsContext'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { colliderBoxes, useItems } from './context/ItemsContext'
 import { useFrame, useThree } from '@react-three/fiber'
 
 import { DimensionLine } from './components/DimensionLine'
@@ -24,6 +24,63 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
     new THREE.Vector3(-1, 0, -1),
     new THREE.Vector3(1, 1, 1)
 )
+
+const QUOTE_LINE_GROUP_EPSILON = 0.01
+const QUOTE_LINE_SIDE_OFFSET = 0.05
+
+const quantizeQuoteValue = (value) =>
+    Math.round(value / QUOTE_LINE_GROUP_EPSILON) * QUOTE_LINE_GROUP_EPSILON
+
+const distributeOverlappingQuoteLines = (lines) => {
+    const groupedVerticalLines = new Map()
+    const linesWithOffsets = lines.map((line) => ({
+        ...line,
+        offset: line.offset ?? [0, 0, 0],
+    }))
+
+    linesWithOffsets.forEach((line, index) => {
+        const dx = Math.abs(line.from.x - line.to.x)
+        const dy = Math.abs(line.from.y - line.to.y)
+        const dz = Math.abs(line.from.z - line.to.z)
+
+        const isVertical = dy > QUOTE_LINE_GROUP_EPSILON && dx < QUOTE_LINE_GROUP_EPSILON && dz < QUOTE_LINE_GROUP_EPSILON
+        if (!isVertical) return
+
+        const bottomY = Math.min(line.from.y, line.to.y)
+        const groupKey = [
+            quantizeQuoteValue(line.from.x),
+            quantizeQuoteValue(line.from.z),
+            quantizeQuoteValue(bottomY),
+        ].join(':')
+
+        if (!groupedVerticalLines.has(groupKey)) {
+            groupedVerticalLines.set(groupKey, [])
+        }
+
+        groupedVerticalLines.get(groupKey).push(index)
+    })
+
+    groupedVerticalLines.forEach((groupIndexes) => {
+        if (groupIndexes.length < 2) return
+
+        const orderedIndexes = [...groupIndexes].sort((a, b) => {
+            const aTop = Math.max(linesWithOffsets[a].from.y, linesWithOffsets[a].to.y)
+            const bTop = Math.max(linesWithOffsets[b].from.y, linesWithOffsets[b].to.y)
+            return aTop - bTop
+        })
+
+        const centerIndex = (orderedIndexes.length - 1) / 2
+        orderedIndexes.forEach((lineIndex, positionIndex) => {
+            linesWithOffsets[lineIndex].offset = [
+                (positionIndex - centerIndex) * QUOTE_LINE_SIDE_OFFSET,
+                0,
+                0,
+            ]
+        })
+    })
+
+    return linesWithOffsets
+}
 
 export default function Scene3D() {
     const scene = useThree((state) => state.scene)
@@ -49,7 +106,6 @@ export default function Scene3D() {
     } = useItems();
     const sceneObjectsGroupRef = useRef();
     const [sceneObjectsGroup, setSceneObjectsGroup] = useState(null)
-    const [orbitMaxDistance, setOrbitMaxDistance] = useState(6)
     const controlsRef = useRef(null)
     const prevItemIdsRef = useRef(new Set())
     const objectEditCameraSnapshotRef = useRef(null)
@@ -194,11 +250,10 @@ export default function Scene3D() {
         )
     }, [roomDimensions, sceneObjectsGroup, items, computeSceneBounds]);
 
-    useEffect(() => {
+    const orbitMaxDistance = useMemo(() => {
         const boxSize = sceneBox.getSize(new THREE.Vector3())
         const sceneSpan = Math.max(boxSize.x, boxSize.y, boxSize.z, 3)
-        const nextMaxDistance = Math.max(6, sceneSpan * 2)
-        setOrbitMaxDistance((prev) => (Math.abs(prev - nextMaxDistance) < 0.001 ? prev : nextMaxDistance))
+        return Math.max(6, sceneSpan * 2)
     }, [sceneBox])
 
     const setControlsRef = useCallback((node) => {
@@ -351,6 +406,8 @@ export default function Scene3D() {
 
 
     const quoteLines = useMemo(() => {
+        // colliderBoxes is a mutable module-level map, so lastEdit is used to invalidate this memo.
+        void lastEdit
         const intersectionsFound = [];
         if (items.length === 0) return intersectionsFound;
 
@@ -441,7 +498,7 @@ export default function Scene3D() {
             // }
         });
 
-        return intersectionsFound;
+        return distributeOverlappingQuoteLines(intersectionsFound);
     }, [items, raycaster, sceneObjectsGroup, lastEdit]);
 
 
@@ -600,7 +657,15 @@ export default function Scene3D() {
 
 
             {quoteLines.map((line, index) => (
-                <DimensionLine key={index} start={line.from} end={line.to} color="black" label={`${Math.round(line.distance * 100)} cm`} labelSize={0.05} />
+                <DimensionLine
+                    key={index}
+                    start={line.from}
+                    end={line.to}
+                    offset={line.offset}
+                    color="black"
+                    label={`${Math.round(line.distance * 100)} cm`}
+                    labelSize={0.05}
+                />
             ))}
             <OrbitControls
                 ref={setControlsRef}
