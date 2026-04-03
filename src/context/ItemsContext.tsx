@@ -1154,17 +1154,17 @@ const getAnchoredDescendants = (
     const nonStructuralOnly = !!opts?.nonStructuralOnly;
     const relations = collectAnchoredRelations(sceneItems, excludeIds);
 
-        while (queue.length > 0) {
-            const currentParentId = queue.shift()!;
-            for (const relation of relations) {
-                if (relation.parentId !== currentParentId) continue;
-                if (nonStructuralOnly && isStructuralZone(relation.zone)) continue;
-                if (descendants.has(relation.itemId)) continue;
+    while (queue.length > 0) {
+        const currentParentId = queue.shift()!;
+        for (const relation of relations) {
+            if (relation.parentId !== currentParentId) continue;
+            if (nonStructuralOnly && isStructuralZone(relation.zone)) continue;
+            if (descendants.has(relation.itemId)) continue;
 
-                descendants.add(relation.itemId);
-                queue.push(relation.itemId);
-            }
+            descendants.add(relation.itemId);
+            queue.push(relation.itemId);
         }
+    }
 
     return descendants;
 };
@@ -1248,6 +1248,7 @@ const isZoneOccupied = (
     // if an overlapping zone declares this incoming type as blocked,
     // this zone is considered unavailable even without an occupant.
     const incomingType = targetZoneType ?? entry.zone.acceptTypes[0];
+
     if (incomingType) {
         for (const [otherZoneKey, otherEntry] of dropZoneBoxes) {
             if (otherZoneKey === zoneKey) continue;
@@ -1263,7 +1264,7 @@ const isZoneOccupied = (
                 overlapX > minOverlap[0] &&
                 overlapY > minOverlap[1] &&
                 overlapZ > minOverlap[2];
-
+            console.log(`Zone ${zoneKey} is blocked by ${otherZoneKey} for type ${incomingType} with overlap ${[overlapX, overlapY, overlapZ]}`);
             if (hasSufficientOverlap) {
                 return true;
             }
@@ -1423,10 +1424,10 @@ const isZoneOccupied = (
         if (!occupyingItem?.zoneType) {
             return true;
         }
-            if (entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
-                return true;
-            }
+        if (entry.zone.acceptTypes.includes(occupyingItem.zoneType)) {
+            return true;
         }
+    }
 
     return false;
 };

@@ -337,21 +337,25 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
     });
 
     useEffect(() => {
-        const prev = new Set(prevSelectedRef.current);
-        const curr = new Set(selectedItems);
+        const previousSelectedIds = prevSelectedRef.current;
+        const previousSelectedSet = new Set(previousSelectedIds);
+        const currentSelectedSet = new Set(selectedItems);
 
-        for (const id of curr) {
-            if (prev.has(id)) continue;
+        for (const id of previousSelectedIds) {
+            if (!currentSelectedSet.has(id)) {
+                send(OUTBOUND.ITEM_DESELECTED, { id });
+            }
+        }
+
+        for (const id of selectedItems) {
+            if (previousSelectedSet.has(id)) continue;
             const item = items.find((i) => i.id === id);
             if (item) {
                 send(OUTBOUND.ITEM_SELECTED, { id, item });
             }
         }
-        for (const id of prev) {
-            if (!curr.has(id)) send(OUTBOUND.ITEM_DESELECTED, { id });
-        }
 
-        prevSelectedRef.current = selectedItems;
+        prevSelectedRef.current = [...selectedItems];
     }, [selectedItems, items, send]);
 
 
@@ -369,13 +373,13 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             };
             send(OUTBOUND.EDIT_ITEM_ON, { id: objectEditModeParentId, item });
         } else {
-            const hadActiveEditItem = prevEditItemBroadcastRef.current.parentId !== null;
+            const previousParentId = prevEditItemBroadcastRef.current.parentId;
             prevEditItemBroadcastRef.current = {
                 parentId: null,
                 itemRef: null,
             };
-            if (hadActiveEditItem) {
-                send(OUTBOUND.EDIT_ITEM_OFF, {});
+            if (previousParentId) {
+                send(OUTBOUND.EDIT_ITEM_OFF, { id: previousParentId });
             }
         }
     }, [objectEditModeParentId, items, send]);

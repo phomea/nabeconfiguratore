@@ -17,7 +17,7 @@ export interface CustomizationContextType {
     setSelectedLibrary: (library: "small" | "medium" | "large") => void;
 
     lightingPreset: "none" | "studio" | "daylight" | "nightlight";
-    setLightingPreset: (preset: "none" | "daylight" | "nightlight") => void;
+    setLightingPreset: (preset: "none" | "studio" | "daylight" | "nightlight") => void;
 
     showQuotes: boolean;
     setShowQuotes: (show: boolean) => void;
