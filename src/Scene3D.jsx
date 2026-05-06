@@ -12,8 +12,10 @@ import MovingItem from './components/MovingItem'
 import NoEnvironment from './environments/NoEnvironment';
 import RoomStandard from './environments/RoomStandard'
 import StudioLight from './environments/StudioLight'
+import { OUTBOUND } from './messaging'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
+import { useWindowMessageContext } from './context/WindowMessageContext'
 
 // const DynamicLight = lazy(() => import('./environments/DynamicLight'))
 // const NoEnvironment = lazy(() => import('./environments/NoEnvironment'))
@@ -28,6 +30,19 @@ const DEFAULT_SCENE_BOX = new THREE.Box3(
 const QUOTE_LINE_GROUP_EPSILON = 0.01
 const QUOTE_LINE_SCREEN_X_EPSILON = 0.06
 const QUOTE_LINE_SIDE_OFFSET = 0.2
+const CAMERA_ORBIT_MIN_POLAR = 0.12
+const CAMERA_ORBIT_MAX_POLAR = Math.PI / 2
+const CAMERA_ORBIT_MIN_AZIMUTH = -Math.PI / 2
+const CAMERA_ORBIT_MAX_AZIMUTH = Math.PI / 2
+const VIEW_MODE_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2764%27 height=%2764%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2730%27 fill=%27white%27 fill-opacity=%270.34%27/%3E%3Cg transform=%27translate(17 17) scale(1.25)%27 fill=%27none%27 stroke=%27%231f2937%27 stroke-opacity=%270.72%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2%27/%3E%3Cpath d=%27m15.194 13.707 3.814 1.86-1.86 3.814%27/%3E%3Cpath d=%27M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4%27/%3E%3C/g%3E%3C/svg%3E") 32 32, grab'
+const VIEW_MODE_ACTIVE_CURSOR = 'grabbing'
+
+const setCanvasPointerStyle = (canvas, cursor, touchAction) => {
+    canvas.style.cursor = cursor
+    if (touchAction !== undefined) {
+        canvas.style.touchAction = touchAction
+    }
+}
 
 const quantizeQuoteValue = (value, step = QUOTE_LINE_GROUP_EPSILON) =>
     Math.round(value / step) * step
@@ -88,8 +103,17 @@ export default function Scene3D() {
     const scene = useThree((state) => state.scene)
     const raycaster = useThree((state) => state.raycaster)
     const set = useThree((state) => state.set)
+    const gl = useThree((state) => state.gl)
     const invalidate = useThree((state) => state.invalidate)
-    const { cameraType, zoomDelta, setZoomDelta } = useCameraContext()
+    const { send } = useWindowMessageContext()
+    const {
+        cameraType,
+        zoomDelta,
+        setZoomDelta,
+        cameraOrbitCommand,
+        isCameraOrbiting,
+        setIsCameraOrbiting,
+    } = useCameraContext()
 
     useEffect(() => {
         scene.traverse((obj) => {
@@ -123,6 +147,12 @@ export default function Scene3D() {
         fromZoom: 1,
         toZoom: 1,
         onComplete: null,
+    })
+    const externalOrbitRef = useRef({
+        active: false,
+        target: new THREE.Vector3(),
+        spherical: new THREE.Spherical(),
+        snapshot: null,
     })
     const excludeLayerMask = useMemo(() => {
         const mask = new THREE.Layers()
@@ -286,6 +316,189 @@ export default function Scene3D() {
         invalidate()
         setZoomDelta(0)
     }, [zoomDelta, setZoomDelta, invalidate])
+
+    const restoreExternalOrbit = useCallback((controls, restorePose = true) => {
+        const orbitState = externalOrbitRef.current
+        const snapshot = orbitState.snapshot
+
+        if (snapshot && restorePose) {
+            controls.object.position.copy(snapshot.position)
+            controls.target.copy(snapshot.target)
+            if (controls.object.isOrthographicCamera && typeof snapshot.zoom === "number") {
+                controls.object.zoom = snapshot.zoom
+                controls.object.updateProjectionMatrix()
+            }
+        }
+
+        if (snapshot) {
+            controls.enabled = snapshot.enabled ?? true
+        }
+
+        orbitState.active = false
+        orbitState.snapshot = null
+        setIsCameraOrbiting(false)
+        controls.update()
+        invalidate()
+    }, [invalidate, setIsCameraOrbiting])
+
+    const applyExternalOrbitDelta = useCallback((controls, deltaX, deltaY, sensitivity = 0.006) => {
+        const orbitState = externalOrbitRef.current
+        if (!orbitState.active) return
+        if (deltaX === 0 && deltaY === 0) return
+
+        const currentOffset = controls.object.position.clone().sub(orbitState.target)
+        if (currentOffset.lengthSq() > 0.0001) {
+            orbitState.spherical.radius = currentOffset.length()
+        }
+
+        orbitState.spherical.theta -= deltaX * sensitivity
+        orbitState.spherical.phi -= deltaY * sensitivity
+        orbitState.spherical.theta = THREE.MathUtils.clamp(
+            orbitState.spherical.theta,
+            CAMERA_ORBIT_MIN_AZIMUTH,
+            CAMERA_ORBIT_MAX_AZIMUTH
+        )
+        orbitState.spherical.phi = THREE.MathUtils.clamp(
+            orbitState.spherical.phi,
+            CAMERA_ORBIT_MIN_POLAR,
+            CAMERA_ORBIT_MAX_POLAR
+        )
+        orbitState.spherical.makeSafe()
+
+        controls.object.position
+            .setFromSpherical(orbitState.spherical)
+            .add(orbitState.target)
+        controls.target.copy(orbitState.target)
+        controls.object.lookAt(orbitState.target)
+        controls.update()
+        invalidate()
+    }, [invalidate])
+
+    useEffect(() => {
+        const command = cameraOrbitCommand
+        if (!command) return
+
+        const controls = controlsRef.current
+        if (!controls) return
+
+        const orbitState = externalOrbitRef.current
+
+        if (command.phase === "start") {
+            objectEditTransitionRef.current.active = false
+            orbitState.snapshot = {
+                position: controls.object.position.clone(),
+                target: controls.target.clone(),
+                zoom: controls.object.isOrthographicCamera ? controls.object.zoom : undefined,
+                enabled: controls.enabled,
+            }
+            orbitState.target.copy(controls.target)
+
+            const offset = controls.object.position.clone().sub(orbitState.target)
+            if (offset.lengthSq() < 0.0001) {
+                offset.set(0, 0, 1.5)
+            }
+
+            orbitState.spherical.setFromVector3(offset)
+            orbitState.spherical.makeSafe()
+            orbitState.active = true
+            controls.enabled = true
+            setIsCameraOrbiting(true)
+            invalidate()
+            return
+        }
+
+        if (command.phase === "move") {
+            const deltaX = command.deltaX ?? 0
+            const deltaY = command.deltaY ?? 0
+            applyExternalOrbitDelta(controls, deltaX, deltaY, command.sensitivity ?? 0.006)
+            return
+        }
+
+        if (command.phase === "end" || command.phase === "cancel") {
+            restoreExternalOrbit(controls, command.restore !== false)
+        }
+    }, [applyExternalOrbitDelta, cameraOrbitCommand, invalidate, restoreExternalOrbit, setIsCameraOrbiting])
+
+    useEffect(() => {
+        if (!isCameraOrbiting) return
+
+        const canvas = gl.domElement
+        const controls = controlsRef.current
+        if (!canvas || !controls) return
+
+        const previousCursor = canvas.style.cursor
+        const previousTouchAction = canvas.style.touchAction
+        let activePointerId = null
+        let lastPointer = { x: 0, y: 0 }
+
+        const stopScenePointerEvent = (event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            event.stopImmediatePropagation?.()
+        }
+
+        const releasePointer = (event) => {
+            if (activePointerId === null || event.pointerId !== activePointerId) return
+            stopScenePointerEvent(event)
+            if (canvas.hasPointerCapture?.(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId)
+            }
+            activePointerId = null
+            setCanvasPointerStyle(canvas, VIEW_MODE_CURSOR)
+        }
+
+        const handlePointerDown = (event) => {
+            if (activePointerId !== null) return
+            if (event.button !== undefined && event.button !== 0) return
+
+            stopScenePointerEvent(event)
+            activePointerId = event.pointerId
+            lastPointer = { x: event.clientX, y: event.clientY }
+            canvas.setPointerCapture?.(event.pointerId)
+            setCanvasPointerStyle(canvas, VIEW_MODE_ACTIVE_CURSOR)
+        }
+
+        const handlePointerMove = (event) => {
+            if (activePointerId === null || event.pointerId !== activePointerId) return
+
+            stopScenePointerEvent(event)
+            const deltaX = event.clientX - lastPointer.x
+            const deltaY = event.clientY - lastPointer.y
+            lastPointer = { x: event.clientX, y: event.clientY }
+            applyExternalOrbitDelta(controls, deltaX, deltaY)
+        }
+
+        const handlePointerUp = (event) => {
+            releasePointer(event)
+        }
+
+        const handleKeyDown = (event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.stopPropagation()
+            restoreExternalOrbit(controls, true)
+            send(OUTBOUND.VIEW_MODE_EXIT, { reason: 'escape' })
+        }
+
+        setCanvasPointerStyle(canvas, VIEW_MODE_CURSOR, 'none')
+        canvas.addEventListener('pointerdown', handlePointerDown, true)
+        canvas.addEventListener('pointermove', handlePointerMove, true)
+        canvas.addEventListener('pointerup', handlePointerUp, true)
+        canvas.addEventListener('pointercancel', handlePointerUp, true)
+        window.addEventListener('keydown', handleKeyDown, true)
+
+        return () => {
+            if (activePointerId !== null && canvas.hasPointerCapture?.(activePointerId)) {
+                canvas.releasePointerCapture(activePointerId)
+            }
+            canvas.removeEventListener('pointerdown', handlePointerDown, true)
+            canvas.removeEventListener('pointermove', handlePointerMove, true)
+            canvas.removeEventListener('pointerup', handlePointerUp, true)
+            canvas.removeEventListener('pointercancel', handlePointerUp, true)
+            window.removeEventListener('keydown', handleKeyDown, true)
+            setCanvasPointerStyle(canvas, previousCursor, previousTouchAction)
+        }
+    }, [applyExternalOrbitDelta, gl, isCameraOrbiting, restoreExternalOrbit, send])
 
     const centerCameraOnItem = useCallback((itemId, animated = true) => {
         const controls = controlsRef.current
@@ -540,6 +753,8 @@ export default function Scene3D() {
             return
         }
 
+        if (externalOrbitRef.current.active) return
+
         if (isObjectEditModeActive) return
 
         // Perspective must remain frontal and slide on X/Y.
@@ -560,6 +775,7 @@ export default function Scene3D() {
         <>
 
             {lightingPreset === 'none' && <NoEnvironment bBox={sceneBox} />}
+
             {lightingPreset === 'studio' && <StudioLight bBox={sceneBox} />}
             {["daylight", "nightlight"].includes(lightingPreset) && <DynamicLight sceneBox={sceneBox} preset={lightingPreset} />}
             {lightingPreset !== 'none' && (
@@ -637,7 +853,7 @@ export default function Scene3D() {
                 </Box>
             ))} */}
 
-            {!movingItemId && <DimensionsHelper labelSize={0.05} items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
+            {!movingItemId && !isCameraOrbiting && <DimensionsHelper labelSize={0.05} items={items} targetRef={sceneObjectsGroupRef} color="black" gap={0.2} />}
 
 
 
@@ -658,7 +874,7 @@ export default function Scene3D() {
             {/* <DraggableBox position={[2, 0.5, 0]} /> */}
 
 
-            {quoteLines.map((line, index) => (
+            {!isCameraOrbiting && quoteLines.map((line, index) => (
                 <DimensionLine
                     key={index}
                     start={line.from}
@@ -677,11 +893,11 @@ export default function Scene3D() {
                 zoomSpeed={0.5}
                 rotateSpeed={0.8}
                 enableRotate={false}
-                // enablePan={false}
-                minPolarAngle={Math.PI / 4}
-                maxPolarAngle={Math.PI / 2}
-                minAzimuthAngle={-Math.PI / 6}
-                maxAzimuthAngle={Math.PI / 6}
+                enablePan={!isCameraOrbiting}
+                minPolarAngle={CAMERA_ORBIT_MIN_POLAR}
+                maxPolarAngle={CAMERA_ORBIT_MAX_POLAR}
+                minAzimuthAngle={CAMERA_ORBIT_MIN_AZIMUTH}
+                maxAzimuthAngle={CAMERA_ORBIT_MAX_AZIMUTH}
                 maxDistance={orbitMaxDistance}
                 minDistance={1.5}
                 minZoom={100}

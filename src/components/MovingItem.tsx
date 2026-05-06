@@ -14,6 +14,7 @@ import Lineicons from "@lineiconshq/react-lineicons";
 import { MODEL_BASE_PATH } from "../config/assets";
 import StillItem from "./StillItem";
 import { memo } from "react";
+import { useCameraContext } from "../context/CameraContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
 
 type MovingItemProps = ThreeElements['mesh'] & {
@@ -30,6 +31,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   const embed = window.$_GET['embed'] === 'true'
   const [itemState, setItemState] = React.useState<ItemStates>("default");
+  const { isCameraOrbiting } = useCameraContext();
 
   const ref = useRef<THREE.Mesh>(null!);
 
@@ -227,6 +229,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
   // const showMenu = useMemo(() => !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id)) && (item.selected || (item.variants && !item.variantLocked)), [item.selected, item.variants, item.variantLocked, selectedItems, movingItemId]);
   const showMenu = useMemo(() => {
+    if (isCameraOrbiting) return false;
     if (embed) return false;
     if (isDirectEditLocked) return false;
     if (item.menuVisibility === "always") return !movingItemId && (selectedItems.length == 0 || selectedItems.includes(item.id));
@@ -236,7 +239,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     // Default to "selected"
     return item.selected;
 
-  }, [isDirectEditLocked, item.selected, item.variants, item.id, item.variantLocked, selectedItems, movingItemId, itemState]);
+  }, [embed, isCameraOrbiting, isDirectEditLocked, item.selected, item.id, item.menuVisibility, selectedItems, movingItemId, itemState]);
 
   const box = colliderBoxes.get(item.id);
   const hasBBoxCenter = !!box;
@@ -249,7 +252,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
     : isZoneLockedWithoutValidDropZone
       ? COLORS.itemState.error
       : COLORS.itemState.changing;
-  const showSelectionBox = (item.selected || isMovingThisItem);
+  const showSelectionBox = !isCameraOrbiting && (item.selected || isMovingThisItem);
   const selectedBBox = useMemo(() => {
     if (!box) return null;
 
@@ -349,7 +352,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </mesh>
       )}
 
-      {(item.showQuotes || item.selected) && (
+      {!isCameraOrbiting && (item.showQuotes || item.selected) && (
         <Suspense fallback={null}>
           <DimensionsHelper
             items={[]}
@@ -360,7 +363,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Suspense>
       )}
 
-      {item.variants?.length && !item.variantLocked && hasBBoxCenter && !isDirectEditLocked && (
+      {!isCameraOrbiting && item.variants?.length && !item.variantLocked && hasBBoxCenter && !isDirectEditLocked && (
         <Billboard
           position={[
             centerOfBBox[0],
@@ -423,7 +426,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Billboard>
       )}
 
-      {canShowObjectEditHelper && hasBBoxCenter && (
+      {!isCameraOrbiting && canShowObjectEditHelper && hasBBoxCenter && (
         <Billboard
           position={[
             centerOfBBox[0],

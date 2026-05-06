@@ -20,6 +20,88 @@ import { isViewOnly } from "../config/lighting";
 import { memo } from "react";
 import { useCustomization } from "../context/CustomizationContext";
 
+const WOOD_BOX_UV_METERS_PER_TILE = .5;
+const WOOD_BOX_UV_SCALE = 1 / WOOD_BOX_UV_METERS_PER_TILE;
+
+type AxisIndex = 0 | 1 | 2;
+
+const AXES: AxisIndex[] = [0, 1, 2];
+
+const getAxisValue = (vector: THREE.Vector3, axis: AxisIndex) => vector.getComponent(axis);
+
+const chooseUvAxes = (normal: THREE.Vector3, meshSize: THREE.Vector3): [AxisIndex, AxisIndex] => {
+  const absNormal = AXES.map((axis) => Math.abs(getAxisValue(normal, axis)));
+  const normalAxis = absNormal[0] >= absNormal[1] && absNormal[0] >= absNormal[2]
+    ? 0
+    : absNormal[1] >= absNormal[2]
+      ? 1
+      : 2;
+  const planeAxes = AXES.filter((axis) => axis !== normalAxis);
+  const [firstAxis, secondAxis] = planeAxes as [AxisIndex, AxisIndex];
+
+  return getAxisValue(meshSize, firstAxis) >= getAxisValue(meshSize, secondAxis)
+    ? [firstAxis, secondAxis]
+    : [secondAxis, firstAxis];
+};
+
+// The GLBs carry internal mesh transforms, so UVs must be projected in model space
+// after those transforms are applied instead of from raw exported vertex positions.
+const ensureBoxUv = (mesh: THREE.Mesh, rootUvOrigin: THREE.Vector3) => {
+  const geometry = mesh.geometry;
+  if (geometry.userData.viewerBoxUv || !geometry.attributes.position) {
+    return geometry;
+  }
+
+  const boxGeometry = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const position = boxGeometry.attributes.position as THREE.BufferAttribute;
+  const uv = new Float32Array(position.count * 2);
+  const uv2 = new Float32Array(position.count * 2);
+  const meshMatrix = mesh.matrixWorld.clone();
+
+  boxGeometry.computeBoundingBox();
+  const localBox = boxGeometry.boundingBox;
+  const transformedBox = localBox
+    ? localBox.clone().applyMatrix4(meshMatrix)
+    : new THREE.Box3().setFromBufferAttribute(position).applyMatrix4(meshMatrix);
+  const meshSize = transformedBox.getSize(new THREE.Vector3());
+
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+
+  const writeUv = (index: number, point: THREE.Vector3, uAxis: AxisIndex, vAxis: AxisIndex) => {
+    const u = (getAxisValue(point, uAxis) - getAxisValue(rootUvOrigin, uAxis)) * WOOD_BOX_UV_SCALE;
+    const v = (getAxisValue(point, vAxis) - getAxisValue(rootUvOrigin, vAxis)) * WOOD_BOX_UV_SCALE;
+
+    uv[index * 2] = u;
+    uv[index * 2 + 1] = v;
+    uv2[index * 2] = u;
+    uv2[index * 2 + 1] = v;
+  };
+
+  for (let index = 0; index < position.count; index += 3) {
+    a.fromBufferAttribute(position, index).applyMatrix4(meshMatrix);
+    b.fromBufferAttribute(position, index + 1).applyMatrix4(meshMatrix);
+    c.fromBufferAttribute(position, index + 2).applyMatrix4(meshMatrix);
+    normal.copy(ab.subVectors(b, a)).cross(ac.subVectors(c, a)).normalize();
+
+    const [uAxis, vAxis] = chooseUvAxes(normal, meshSize);
+
+    writeUv(index, a, uAxis, vAxis);
+    writeUv(index + 1, b, uAxis, vAxis);
+    writeUv(index + 2, c, uAxis, vAxis);
+  }
+
+  boxGeometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  boxGeometry.setAttribute("uv2", new THREE.BufferAttribute(uv2, 2));
+  boxGeometry.userData.viewerBoxUv = true;
+
+  return boxGeometry;
+};
+
 // Utility: recursive item search by ID (traverses helpers)
 const findItemById = (id: string, list: Item[]): Item | undefined => {
   for (const it of list) {
@@ -121,11 +203,12 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   // Set texture wrapping once (not on every render)
   React.useEffect(() => {
     const textures = [woodTexture.map, woodTexture.normalMap, woodTexture.roughnessMap, woodTexture.aoMap];
+    woodTexture.map.colorSpace = THREE.SRGBColorSpace;
     textures.forEach(tex => {
-      tex.repeat.set(0.5, 0.5);
-
+      tex.repeat.set(1, 3);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
     });
   }, [woodTexture]);
 
@@ -136,19 +219,23 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
   React.useEffect(() => {
     if (!clonedScene) return;
 
+    clonedScene.updateWorldMatrix(true, true);
+    const rootUvBox = new THREE.Box3().setFromObject(clonedScene);
+    const rootUvOrigin = rootUvBox.min;
+
     clonedScene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-
+        mesh.geometry = ensureBoxUv(mesh, rootUvOrigin);
         const isWood = customizationColor === "wood";
         const mat = new THREE.MeshStandardMaterial({
           map: isWood ? woodTexture.map : undefined,
-          normalMap: woodTexture.normalMap,
+          normalMap: isWood ? woodTexture.normalMap : undefined,
           normalScale: new THREE.Vector2(MATERIALS.wood.normalScale, MATERIALS.wood.normalScale),
-          roughnessMap: woodTexture.roughnessMap,
-          aoMap: woodTexture.aoMap,
+          roughnessMap: isWood ? woodTexture.roughnessMap : undefined,
+          aoMap: isWood ? woodTexture.aoMap : undefined,
           roughness: isWood ? MATERIALS.wood.roughness : MATERIALS.white.roughness,
           metalness: isWood ? MATERIALS.wood.metalness : MATERIALS.white.metalness,
           color: color,

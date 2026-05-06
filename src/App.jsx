@@ -2,20 +2,38 @@ import './App.css'
 
 import * as THREE from 'three'
 
+import {
+  ACESFilmicToneMapping,
+  Box3,
+  BufferAttribute,
+  DoubleSide,
+  Matrix4,
+  MeshStandardMaterial,
+  PCFShadowMap,
+  PMREMGenerator,
+  RepeatWrapping,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+} from 'three';
 import { Canvas, useThree } from '@react-three/fiber'
 import { DPR, TONE_MAPPING_EXPOSURE } from './config/config'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import PerformanceStatsCollector from './components/PerformanceStatsCollector'
+import { cameraConfig } from './config/camera'
 import { colliderBoxes } from './context/ItemsContext'
 import { screenshotRef } from './utils/screenshotRef'
-import { cameraConfig } from './config/camera'
 import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
 import { usePerformanceDebug } from './context/PerformanceDebugContext'
 
 const Scene3D = lazy(() => import('./Scene3D'))
+
+
+const STUDIO_BACKGROUND = [1.2, 1.2, 1.2];
+
 
 const SCREENSHOT_SIZE = 2048
 
@@ -409,6 +427,12 @@ function App() {
         outputColorSpace: THREE.SRGBColorSpace,
         toneMappingExposure: exposure,
       }}
+      onCreated={({ gl }) => {
+        gl.outputColorSpace = SRGBColorSpace;
+        gl.toneMapping = ACESFilmicToneMapping;
+        gl.toneMappingExposure = 0.9;
+        gl.shadowMap.type = PCFShadowMap;
+      }}
       dpr={[1, activeCanvasDpr]}
       frameloop='demand'
       shadows={{
@@ -419,6 +443,7 @@ function App() {
       onDragOver={handleDragOver}
       onPointerUp={handlePointerUp}
     >
+
       <InvalidateOnDprChange dpr={activeCanvasDpr} />
       <ScreenshotProvider />
       <CameraManager />

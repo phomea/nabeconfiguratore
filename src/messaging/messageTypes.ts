@@ -14,6 +14,7 @@ export const INBOUND = {
   CHANGE_LIGHTING: `${MSG_PREFIX}changeLighting`,
   TOGGLE_CAMERA: `${MSG_PREFIX}toggleCamera`,
   ZOOM_CAMERA: `${MSG_PREFIX}zoomCamera`,
+  ORBIT_CAMERA: `${MSG_PREFIX}orbitCamera`,
   SET_ROOM_DIMENSIONS: `${MSG_PREFIX}setRoomDimensions`,
   GET_SCENE_STATE: `${MSG_PREFIX}getSceneState`,
   SET_SCENE_STATE: `${MSG_PREFIX}setSceneState`,
@@ -47,6 +48,7 @@ export const OUTBOUND = {
   ERROR: `${MSG_PREFIX}error`,
   HEALTH_OK: `${MSG_PREFIX}healthOk`,
   SCREENSHOT: `${MSG_PREFIX}screenshot`,
+  VIEW_MODE_EXIT: `${MSG_PREFIX}viewModeExit`,
 } as const;
 
 // ── Inbound payload types ──────────────────────────────────────
@@ -68,6 +70,13 @@ export interface InboundPayloads {
   [INBOUND.TOGGLE_CAMERA]: Record<string, never>;
   /** delta > 0 = zoom in, delta < 0 = zoom out */
   [INBOUND.ZOOM_CAMERA]: { delta: number };
+  [INBOUND.ORBIT_CAMERA]: {
+    phase: "start" | "move" | "end" | "cancel";
+    deltaX?: number;
+    deltaY?: number;
+    sensitivity?: number;
+    restore?: boolean;
+  };
   [INBOUND.SET_ROOM_DIMENSIONS]: {
     width: number;
     height: number;
@@ -129,4 +138,5 @@ export interface OutboundPayloads {
   [OUTBOUND.ERROR]: { message: string; code?: string };
   [OUTBOUND.HEALTH_OK]: { timestamp: number };
   [OUTBOUND.SCREENSHOT]: { dataUrl: string };
+  [OUTBOUND.VIEW_MODE_EXIT]: { reason: "escape" };
 }

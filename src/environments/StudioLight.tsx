@@ -14,7 +14,45 @@ const StudioLight = ({ bBox }: IEnvironmentProps) => {
     const targetRef = useRef<THREE.Object3D>(null)
     return (
         <>
+
+            <ambientLight intensity={0.06} />
+            <hemisphereLight args={['#ffffff', '#d1c7bb', 0.28]} />
+            <rectAreaLight
+                color="#fff3df"
+                // intensity={5.2}
+                intensity={2}
+                width={3.8}
+                height={2.4}
+                position={[-3.4, 3.1, 3.2]}
+                rotation={[-0.78, -0.5, -0.18]}
+            />
             <directionalLight
+                castShadow
+                color="#fff4e4"
+                position={[3.2, 4.4, 3.2]}
+                intensity={2.25}
+                shadow-mapSize={[2048, 2048]}
+                shadow-camera-near={0.6}
+                shadow-camera-far={10}
+                shadow-camera-left={-3.2}
+                shadow-camera-right={3.2}
+                shadow-camera-top={3}
+                shadow-camera-bottom={-3}
+                shadow-bias={-0.00025}
+                shadow-normalBias={-0.00000001}
+                shadow-radius={2}
+
+            />
+            <spotLight
+                color="#ffffff"
+                position={[-3.6, 2.4, -3.2]}
+                intensity={0.45}
+                angle={0.68}
+                penumbra={1}
+                distance={8}
+            />
+
+            {/* <directionalLight
 
                 position={[sceneBox.max.x + 1.5, 2, 2]}
                 castShadow
@@ -49,18 +87,14 @@ const StudioLight = ({ bBox }: IEnvironmentProps) => {
             />
 
 
-            {/* <directionalLight
-                position={[20, 15, -10]}
-                intensity={.2}
-            /> */}
-            {/* <ambientLight intensity={.3} /> */}
+          
 
 
             <ambientLight intensity={0.5} />
             <Suspense fallback={null}>
                 <Environment files={"/assets/hdr/studio_small_03_1k.hdr"} background={false} environmentIntensity={.1} />
             </Suspense>
-            {/* <Effects /> */}
+          
 
             <ContactShadows
 
@@ -73,7 +107,7 @@ const StudioLight = ({ bBox }: IEnvironmentProps) => {
                 resolution={512}
                 color="#000000"
                 frames={Infinity}
-            />
+            /> */}
 
             {/* <Libri position={[0, 0, 0]} scale={1} /> */}
         </>

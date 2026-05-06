@@ -1,10 +1,44 @@
 import { ContactShadows, Environment, Grid, Line, Plane } from '@react-three/drei'
-import { EffectComposer, N8AO } from '@react-three/postprocessing'
-import { Suspense, memo } from 'react'
+import { EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
+import { Suspense, memo, useEffect } from 'react'
 
 import { IEnvironmentProps } from '../types/IEnvironment'
+import { PMREMGenerator } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { ToneMappingMode } from 'postprocessing'
 import { useItems } from '../context/ItemsContext'
 import { usePerformanceDebug } from '../context/PerformanceDebugContext'
+import { useThree } from '@react-three/fiber'
+
+const ENVIRONMENT_INTENSITY = 0.7;
+
+function GeneratedEnvironment() {
+    const gl = useThree((state) => state.gl);
+    const scene = useThree((state) => state.scene);
+
+    useEffect(() => {
+        const pmrem = new PMREMGenerator(gl);
+        const room = new RoomEnvironment();
+
+        const environment = pmrem.fromScene(room, 0.04).texture;
+        const previousEnvironment = scene.environment;
+        const previousEnvironmentIntensity = scene.environmentIntensity;
+
+        scene.environment = environment;
+        scene.environmentIntensity = ENVIRONMENT_INTENSITY;
+
+        return () => {
+            scene.environment = previousEnvironment;
+            scene.environmentIntensity = previousEnvironmentIntensity;
+            environment.dispose();
+            room.dispose();
+            pmrem.dispose();
+        };
+    }, [gl, scene]);
+
+    return null;
+}
+
 
 const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
     const { profile: performanceProfile } = usePerformanceDebug()
@@ -16,43 +50,49 @@ const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
 
 
 
+            <ambientLight intensity={0.06} />
+            <hemisphereLight args={['#ffffff', '#d1c7bb', 0.28]} />
+            <rectAreaLight
+                color="#fff3df"
+                // intensity={5.2}
+                intensity={2}
+                width={3.8}
+                height={2.4}
+                position={[-3.4, 3.1, 3.2]}
+                rotation={[-0.78, -0.5, -0.18]}
+            />
             <directionalLight
-                position={[8, 10, 6]}
-                intensity={1}
                 castShadow
-                shadow-mapSize={[performanceProfile.shadows.mapSize, performanceProfile.shadows.mapSize]}
-                shadow-camera-near={0.5}
-                shadow-camera-far={50}
-                shadow-camera-left={-8}
-                shadow-camera-right={8}
-                shadow-camera-top={8}
-                shadow-camera-bottom={-8}
-                shadow-bias={-0.00005}
-                shadow-radius={performanceProfile.shadows.radius}
-                shadow-normalBias={performanceProfile.shadows.normalBias}
+                color="#fff4e4"
+                position={[3.2, 4.4, 3.2]}
+                intensity={2.25}
+                shadow-mapSize={[2048, 2048]}
+                shadow-camera-near={0.6}
+                shadow-camera-far={10}
+                shadow-camera-left={-3.2}
+                shadow-camera-right={3.2}
+                shadow-camera-top={3}
+                shadow-camera-bottom={-3}
+                shadow-bias={-0.00025}
+                shadow-normalBias={-0.00000001}
+                shadow-radius={2}
+
             />
-
-
             <spotLight
-                position={[0, 9, 5]}
-                angle={Math.PI / 6}
+                color="#ffffff"
+                position={[-3.6, 2.4, -3.2]}
+                intensity={0.45}
+                angle={0.68}
                 penumbra={1}
-                intensity={100}
-                castShadow
-                shadow-mapSize-width={performanceProfile.shadows.mapSize}
-                shadow-mapSize-height={performanceProfile.shadows.mapSize}
-                shadow-bias={0.0001}
-                shadow-radius={performanceProfile.shadows.radius + 20}
+                distance={8}
             />
 
-            <directionalLight position={[-8, 6, 5]} intensity={0.22} />
-            <directionalLight position={[0, 12, -8]} intensity={0.12} />
-            <directionalLight position={[-14, 7, -8]} intensity={0.35} color={'#d9e4ff'} />
-            <hemisphereLight args={['#f3f3f3', '#bebebe', 0.5]} />
-            <ambientLight intensity={0.12} />
 
 
-            <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={0.3} />
+
+
+            {/* <Environment files="/assets/hdr/potsdamer_platz_1k.hdr" environmentIntensity={0.3} /> */}
+            <GeneratedEnvironment />
 
 
             <Plane name='Pavimento' rotation={[-Math.PI / 2, 0, 0]} position={[0, -0, 0]} args={[200, 200]} receiveShadow>
@@ -76,19 +116,35 @@ const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
             </Plane>
 
             {performanceProfile.ao.enabled && (
-                <EffectComposer multisampling={0} resolutionScale={performanceProfile.ao.resolutionScale}>
+                // <EffectComposer multisampling={0} resolutionScale={performanceProfile.ao.resolutionScale}>
+                //     <N8AO
+                //         color="black"
+                //         aoRadius={performanceProfile.ao.radius}
+                //         intensity={performanceProfile.ao.intensity}
+                //         distanceFalloff={performanceProfile.ao.distanceFalloff}
+                //         halfRes={performanceProfile.ao.halfRes}
+                //         depthAwareUpsampling={performanceProfile.ao.depthAwareUpsampling}
+                //         quality={performanceProfile.ao.quality}
+                //         aoSamples={performanceProfile.ao.aoSamples}
+                //         denoiseSamples={performanceProfile.ao.denoiseSamples}
+                //         denoiseRadius={performanceProfile.ao.denoiseRadius}
+                //     />
+                // </EffectComposer>
+
+                <EffectComposer multisampling={0} resolutionScale={0.8}>
                     <N8AO
-                        color="black"
-                        aoRadius={performanceProfile.ao.radius}
-                        intensity={performanceProfile.ao.intensity}
-                        distanceFalloff={performanceProfile.ao.distanceFalloff}
-                        halfRes={performanceProfile.ao.halfRes}
-                        depthAwareUpsampling={performanceProfile.ao.depthAwareUpsampling}
-                        quality={performanceProfile.ao.quality}
-                        aoSamples={performanceProfile.ao.aoSamples}
-                        denoiseSamples={performanceProfile.ao.denoiseSamples}
-                        denoiseRadius={performanceProfile.ao.denoiseRadius}
+                        halfRes
+
+                        aoSamples={24}
+                        denoiseSamples={8}
+                        denoiseRadius={16}
+                        aoRadius={0.5}
+                        distanceFalloff={1}
+
+                        intensity={5}
+                        color="#0d0d0d"
                     />
+                    <ToneMapping />
                 </EffectComposer>
             )}
 

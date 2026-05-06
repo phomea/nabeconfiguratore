@@ -1,13 +1,13 @@
 import { INBOUND, OUTBOUND } from "../messaging";
 import type { InboundPayloads, OutboundPayloads } from "../messaging";
 import React, { createContext, useContext, useEffect, useRef } from "react";
+import { colliderBoxes, dropZoneBoxes, findAvailableZones } from "./ItemsContext";
 
 import type { Item } from "../types/Item";
-import { colliderBoxes, dropZoneBoxes, findAvailableZones } from "./ItemsContext";
+import { screenshotRef } from "../utils/screenshotRef";
 import { useCameraContext } from "./CameraContext";
 import { useCustomization } from "./CustomizationContext";
 import { useItems } from "./ItemsContext";
-import { screenshotRef } from "../utils/screenshotRef";
 import useWindowMessages from "../hooks/useWindowMessages";
 
 // ── Context type ───────────────────────────────────────────────
@@ -33,7 +33,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
         setColor, setLightingPreset, setRoomDimensions,
         color, lightingPreset,
     } = useCustomization();
-    const { toggleCamera, cameraType, setZoomDelta } = useCameraContext();
+    const { toggleCamera, cameraType, setZoomDelta, sendCameraOrbitCommand } = useCameraContext();
 
     // Stable refs for handler closures
     const itemsRef = useRef(items);
@@ -221,6 +221,10 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             setZoomDelta(payload.delta);
         })));
 
+        unsubs.push(on(INBOUND.ORBIT_CAMERA, safeHandler((payload: InboundPayloads[typeof INBOUND.ORBIT_CAMERA]) => {
+            sendCameraOrbitCommand(payload);
+        })));
+
         unsubs.push(on(INBOUND.GET_SCENE_STATE, safeHandler(() => {
             send(OUTBOUND.SCENE_STATE, { items: itemsRef.current, color: colorRef.current });
         })));
@@ -265,7 +269,7 @@ export const WindowMessageProvider: React.FC<{ children: React.ReactNode }> = ({
             unsubs.forEach((fn) => fn());
         };
     }, [addItem, batchAddItems, removeItem, editItem, undo, updateSelectedItems, selectOnlyItem, setColor,
-        setLightingPreset, toggleCamera, setZoomDelta, setItems, setRoomDimensions, exitObjectEditMode, send, on]);
+        setLightingPreset, toggleCamera, setZoomDelta, sendCameraOrbitCommand, setItems, setRoomDimensions, exitObjectEditMode, send, on]);
 
     // ── Outbound: item add/remove tracking ─────────────────────
     const prevItemIdsRef = useRef<Set<string>>(new Set());
