@@ -10,4 +10,12 @@
   height: 100dvh;
   overflow: hidden;
   display: flex;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#root * {
+  -webkit-user-select: none;
+  user-select: none;
 }

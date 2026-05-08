@@ -36,6 +36,9 @@ const CAMERA_ORBIT_MIN_AZIMUTH = -Math.PI / 2
 const CAMERA_ORBIT_MAX_AZIMUTH = Math.PI / 2
 const VIEW_MODE_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2764%27 height=%2764%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2730%27 fill=%27white%27 fill-opacity=%270.34%27/%3E%3Cg transform=%27translate(17 17) scale(1.25)%27 fill=%27none%27 stroke=%27%231f2937%27 stroke-opacity=%270.72%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2%27/%3E%3Cpath d=%27m15.194 13.707 3.814 1.86-1.86 3.814%27/%3E%3Cpath d=%27M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4%27/%3E%3C/g%3E%3C/svg%3E") 32 32, grab'
 const VIEW_MODE_ACTIVE_CURSOR = 'grabbing'
+const VIEW_MODE_WHEEL_ZOOM_SENSITIVITY = 0.001
+const VIEW_MODE_MIN_ORTHOGRAPHIC_ZOOM = 100
+const VIEW_MODE_MAX_ORTHOGRAPHIC_ZOOM = 800
 
 const setCanvasPointerStyle = (canvas, cursor, touchAction) => {
     canvas.style.cursor = cursor
@@ -374,6 +377,47 @@ export default function Scene3D() {
         invalidate()
     }, [invalidate])
 
+    const applyExternalOrbitZoom = useCallback((controls, scaleFactor) => {
+        const orbitState = externalOrbitRef.current
+        if (!orbitState.active) return
+        if (!Number.isFinite(scaleFactor) || scaleFactor <= 0) return
+
+        const camera = controls.object
+
+        if (camera.isOrthographicCamera) {
+            const minZoom = controls.minZoom || VIEW_MODE_MIN_ORTHOGRAPHIC_ZOOM
+            const maxZoom = Number.isFinite(controls.maxZoom) && controls.maxZoom > 0
+                ? controls.maxZoom
+                : VIEW_MODE_MAX_ORTHOGRAPHIC_ZOOM
+            camera.zoom = THREE.MathUtils.clamp(camera.zoom / scaleFactor, minZoom, maxZoom)
+            camera.updateProjectionMatrix()
+            controls.update()
+            invalidate()
+            return
+        }
+
+        const currentOffset = camera.position.clone().sub(orbitState.target)
+        if (currentOffset.lengthSq() > 0.0001) {
+            orbitState.spherical.setFromVector3(currentOffset)
+        }
+
+        const minDistance = controls.minDistance || 0.1
+        const maxDistance = controls.maxDistance || orbitMaxDistance
+        orbitState.spherical.radius = THREE.MathUtils.clamp(
+            orbitState.spherical.radius * scaleFactor,
+            minDistance,
+            maxDistance
+        )
+
+        camera.position
+            .setFromSpherical(orbitState.spherical)
+            .add(orbitState.target)
+        camera.lookAt(orbitState.target)
+        controls.target.copy(orbitState.target)
+        controls.update()
+        invalidate()
+    }, [invalidate, orbitMaxDistance])
+
     useEffect(() => {
         const command = cameraOrbitCommand
         if (!command) return
@@ -429,7 +473,9 @@ export default function Scene3D() {
         const previousCursor = canvas.style.cursor
         const previousTouchAction = canvas.style.touchAction
         let activePointerId = null
+        const activePointers = new Map()
         let lastPointer = { x: 0, y: 0 }
+        let lastPinchDistance = null
 
         const stopScenePointerEvent = (event) => {
             event.preventDefault()
@@ -437,31 +483,77 @@ export default function Scene3D() {
             event.stopImmediatePropagation?.()
         }
 
+        const getPinchDistance = () => {
+            const pointers = [...activePointers.values()]
+            if (pointers.length < 2) return null
+            return Math.hypot(
+                pointers[0].x - pointers[1].x,
+                pointers[0].y - pointers[1].y
+            )
+        }
+
         const releasePointer = (event) => {
-            if (activePointerId === null || event.pointerId !== activePointerId) return
+            if (!activePointers.has(event.pointerId)) return
             stopScenePointerEvent(event)
             if (canvas.hasPointerCapture?.(event.pointerId)) {
                 canvas.releasePointerCapture(event.pointerId)
             }
+            activePointers.delete(event.pointerId)
+            lastPinchDistance = activePointers.size >= 2 ? getPinchDistance() : null
+
+            if (activePointers.size === 1) {
+                const [pointerId, pointer] = [...activePointers.entries()][0]
+                activePointerId = pointerId
+                lastPointer = { x: pointer.x, y: pointer.y }
+                return
+            }
+
             activePointerId = null
-            setCanvasPointerStyle(canvas, VIEW_MODE_CURSOR)
+            if (activePointers.size === 0) {
+                setCanvasPointerStyle(canvas, VIEW_MODE_CURSOR)
+            }
         }
 
         const handlePointerDown = (event) => {
-            if (activePointerId !== null) return
             if (event.button !== undefined && event.button !== 0) return
 
             stopScenePointerEvent(event)
-            activePointerId = event.pointerId
-            lastPointer = { x: event.clientX, y: event.clientY }
+            activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
             canvas.setPointerCapture?.(event.pointerId)
             setCanvasPointerStyle(canvas, VIEW_MODE_ACTIVE_CURSOR)
+
+            if (activePointers.size >= 2) {
+                activePointerId = null
+                lastPinchDistance = getPinchDistance()
+                return
+            }
+
+            activePointerId = event.pointerId
+            lastPointer = { x: event.clientX, y: event.clientY }
+            lastPinchDistance = null
         }
 
         const handlePointerMove = (event) => {
-            if (activePointerId === null || event.pointerId !== activePointerId) return
+            if (!activePointers.has(event.pointerId)) return
 
             stopScenePointerEvent(event)
+            activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+
+            if (activePointers.size >= 2) {
+                const pinchDistance = getPinchDistance()
+                if (pinchDistance && lastPinchDistance) {
+                    applyExternalOrbitZoom(controls, lastPinchDistance / pinchDistance)
+                }
+                lastPinchDistance = pinchDistance
+                return
+            }
+
+            if (activePointerId === null) {
+                activePointerId = event.pointerId
+                lastPointer = { x: event.clientX, y: event.clientY }
+                return
+            }
+
             const deltaX = event.clientX - lastPointer.x
             const deltaY = event.clientY - lastPointer.y
             lastPointer = { x: event.clientX, y: event.clientY }
@@ -470,6 +562,14 @@ export default function Scene3D() {
 
         const handlePointerUp = (event) => {
             releasePointer(event)
+        }
+
+        const handleWheel = (event) => {
+            stopScenePointerEvent(event)
+            applyExternalOrbitZoom(
+                controls,
+                Math.exp(event.deltaY * VIEW_MODE_WHEEL_ZOOM_SENSITIVITY)
+            )
         }
 
         const handleKeyDown = (event) => {
@@ -485,20 +585,24 @@ export default function Scene3D() {
         canvas.addEventListener('pointermove', handlePointerMove, true)
         canvas.addEventListener('pointerup', handlePointerUp, true)
         canvas.addEventListener('pointercancel', handlePointerUp, true)
+        canvas.addEventListener('wheel', handleWheel, { capture: true, passive: false })
         window.addEventListener('keydown', handleKeyDown, true)
 
         return () => {
-            if (activePointerId !== null && canvas.hasPointerCapture?.(activePointerId)) {
-                canvas.releasePointerCapture(activePointerId)
+            for (const pointerId of activePointers.keys()) {
+                if (canvas.hasPointerCapture?.(pointerId)) {
+                    canvas.releasePointerCapture(pointerId)
+                }
             }
             canvas.removeEventListener('pointerdown', handlePointerDown, true)
             canvas.removeEventListener('pointermove', handlePointerMove, true)
             canvas.removeEventListener('pointerup', handlePointerUp, true)
             canvas.removeEventListener('pointercancel', handlePointerUp, true)
+            canvas.removeEventListener('wheel', handleWheel, true)
             window.removeEventListener('keydown', handleKeyDown, true)
             setCanvasPointerStyle(canvas, previousCursor, previousTouchAction)
         }
-    }, [applyExternalOrbitDelta, gl, isCameraOrbiting, restoreExternalOrbit, send])
+    }, [applyExternalOrbitDelta, applyExternalOrbitZoom, gl, isCameraOrbiting, restoreExternalOrbit, send])
 
     const centerCameraOnItem = useCallback((itemId, animated = true) => {
         const controls = controlsRef.current

@@ -28,6 +28,7 @@ import { useCameraContext } from './context/CameraContext'
 import { useCustomization } from './context/CustomizationContext'
 import { useItems } from './context/ItemsContext'
 import { usePerformanceDebug } from './context/PerformanceDebugContext'
+import { useTouchInteractionMonitor } from './utils/touchInteraction'
 
 const Scene3D = lazy(() => import('./Scene3D'))
 
@@ -277,6 +278,7 @@ function CameraManager() {
 
 function App() {
   const { profile: performanceProfile } = usePerformanceDebug()
+  useTouchInteractionMonitor()
 
 
 

@@ -15,6 +15,11 @@ import { useCustomDraggable } from "../hooks/useCustomDraggable";
 import { useCustomization } from "../context/CustomizationContext";
 import useDraggable from "../hooks/useDraggable";
 import { useLoader } from "@react-three/fiber";
+import {
+  isTouchPointerEvent,
+  shouldHandleSingleTouchPointer,
+  startSingleTouchHold,
+} from "../utils/touchInteraction";
 
 type MovingObjectProps = {
   model: string;
@@ -104,6 +109,9 @@ const MovingObject = ({
 
   const isOverlapping = useRef(false);
   const clickDownPos = useRef({ x: 0, y: 0 });
+  const pointerDownWasTouch = useRef(false);
+  const pointerDownCanInteract = useRef(true);
+  const touchHoldCancel = useRef<(() => void) | null>(null);
   const CLICK_THRESHOLD = 5;
 
   // mesh segue sempre item.position (quando NON stiamo trascinando con DragControls)
@@ -188,11 +196,46 @@ const MovingObject = ({
       <mesh
         ref={ref}
         onPointerDown={(e) => {
+          touchHoldCancel.current?.();
+          touchHoldCancel.current = null;
+          const wasTouch = isTouchPointerEvent(e);
+          const canInteract = shouldHandleSingleTouchPointer(e);
+          pointerDownWasTouch.current = wasTouch;
+          pointerDownCanInteract.current = !wasTouch || canInteract;
           clickDownPos.current = { x: e.clientX, y: e.clientY };
+          if (wasTouch) {
+            if (!canInteract) return;
+            const holdEvent = {
+              clientX: e.clientX,
+              clientY: e.clientY,
+              pointerId: e.pointerId,
+              pointerType: e.pointerType,
+              isPrimary: e.isPrimary,
+              stopPropagation: () => e.stopPropagation(),
+            };
+
+            touchHoldCancel.current = startSingleTouchHold(e, () => {
+              touchHoldCancel.current = null;
+              item.selected = !item.selected;
+              if (modifier === "shift") {
+                updateSelectedItems();
+              } else {
+                updateSelectedItems(item.id);
+              }
+              onPointerDown(holdEvent);
+            });
+            return;
+          }
           onPointerDown(e);
 
         }}
         onClick={(e) => {
+          const wasTouch = pointerDownWasTouch.current || isTouchPointerEvent(e);
+          touchHoldCancel.current?.();
+          touchHoldCancel.current = null;
+          if (wasTouch && !pointerDownCanInteract.current) return;
+          if (wasTouch) return;
+
           if (enableMovement) {
             e.stopPropagation();
           }

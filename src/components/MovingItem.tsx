@@ -16,6 +16,12 @@ import StillItem from "./StillItem";
 import { memo } from "react";
 import { useCameraContext } from "../context/CameraContext";
 import { useCustomDraggable } from "../hooks/useCustomDraggable";
+import {
+  isTouchInteractionSuppressed,
+  isTouchPointerEvent,
+  shouldHandleSingleTouchPointer,
+  startSingleTouchHold,
+} from "../utils/touchInteraction";
 
 type MovingItemProps = ThreeElements['mesh'] & {
   item: Item;
@@ -23,6 +29,30 @@ type MovingItemProps = ThreeElements['mesh'] & {
 
 
 type ItemStates = "default" | "hover" | "selected" | "error" | "changing" | "deleting";
+
+const FLOATING_ICON_BUTTON_SIZE = 88;
+const FLOATING_ICON_SIZE = 48;
+
+const floatingIconButtonStyle: React.CSSProperties = {
+  width: FLOATING_ICON_BUTTON_SIZE,
+  height: FLOATING_ICON_BUTTON_SIZE,
+  borderRadius: "999px",
+  padding: 16,
+  boxSizing: "border-box",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  touchAction: "manipulation",
+  WebkitTapHighlightColor: "transparent",
+};
+
+const floatingIconGlyphStyle: React.CSSProperties = {
+  color: "black",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  lineHeight: 0,
+};
 
 const MovingItem = ({ item }: MovingItemProps) => {
   const { model, position = [0, 0, 0] } = item;
@@ -63,6 +93,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
   });
 
   const clickDownPos = useRef({ x: 0, y: 0 });
+  const pointerDownWasTouch = useRef(false);
+  const pointerDownCanInteract = useRef(true);
+  const touchHoldCancel = useRef<(() => void) | null>(null);
   const lockingParentId = useMemo(
     () => getObjectEditLockParentId(item.id ?? null),
     [getObjectEditLockParentId, item.id, lastEdit, movingItemId, isObjectEditModeActive]
@@ -126,22 +159,68 @@ const MovingItem = ({ item }: MovingItemProps) => {
   const movingOpacity = isOutOfMovingScope ? 0.55 : 1;
   const sceneDisplayOpacity = Math.min(objectEditOpacity, movingOpacity);
 
-  const handlePointerDown = (e) => {
-    clickDownPos.current = { x: e.clientX, y: e.clientY };
+  const startItemPointerInteraction = (pointerEvent) => {
     if (isDirectEditLocked) {
-      e.stopPropagation();
+      pointerEvent.stopPropagation();
+      if (lockingParentId) {
+        selectOnlyItem(lockingParentId);
+      }
       return;
     }
+
     selectOnlyItem(item.id);
-    onPointerDown(e);
+    onPointerDown(pointerEvent);
+  };
+
+  const handlePointerDown = (e) => {
+    touchHoldCancel.current?.();
+    touchHoldCancel.current = null;
+
+    const wasTouch = isTouchPointerEvent(e);
+    const canInteract = shouldHandleSingleTouchPointer(e);
+
+    pointerDownWasTouch.current = wasTouch;
+    pointerDownCanInteract.current = !wasTouch || canInteract;
+    clickDownPos.current = { x: e.clientX, y: e.clientY };
+
+    if (wasTouch) {
+      if (!canInteract) return;
+
+      if (isObjectEditModeActive && !isOutOfObjectEditScope) {
+        startItemPointerInteraction(e);
+        return;
+      }
+
+      const holdEvent = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
+        isPrimary: e.isPrimary,
+        stopPropagation: () => e.stopPropagation(),
+      };
+
+      touchHoldCancel.current = startSingleTouchHold(e, () => {
+        touchHoldCancel.current = null;
+        startItemPointerInteraction(holdEvent);
+      });
+      return;
+    }
+    startItemPointerInteraction(e);
   };
 
   const handleDoubleClick = (e) => {
+    if (pointerDownWasTouch.current || isTouchInteractionSuppressed()) return;
     if (!item.id) return;
     enterObjectEditMode(item.id);
   }
 
   const handleClick = (e) => {
+    const wasTouch = pointerDownWasTouch.current || isTouchPointerEvent(e);
+    touchHoldCancel.current?.();
+    touchHoldCancel.current = null;
+    if (wasTouch && !pointerDownCanInteract.current) return;
+    if (wasTouch) return;
 
     const dx = e.clientX - clickDownPos.current.x;
     const dy = e.clientY - clickDownPos.current.y;
@@ -188,6 +267,11 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
     // editItem(item.id, { selected: !item.selected });
     // updateSelectedItems();
+  };
+
+  const handleObjectActionClick = (e, action: () => void) => {
+    e.stopPropagation();
+    action();
   };
 
   // Sync mesh position with item state before children effects run (bbox init correctness).
@@ -396,8 +480,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                         onPointerLeave={() => {
                           setItemState("default")
                         }}
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={(e) => handleObjectActionClick(e, () => {
                           if (item.variant != undefined) {
                             const nextIndex =
                               item.variant + 1 < item.variants!.length
@@ -408,7 +491,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                               ...item.variants![nextIndex],
                             });
                           }
-                        }}
+                        })}
                         style={{ borderRadius: "999px", padding: 4 }}
                         className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
                       >
@@ -436,20 +519,19 @@ const MovingItem = ({ item }: MovingItemProps) => {
         >
           <group>
             <mesh position={[0, 0, 0]} renderOrder={999}>
-              <Html distanceFactor={1.5} transform renderOrder={999}>
+              <Html center distanceFactor={1.5} renderOrder={999} style={{ pointerEvents: "auto" }}>
                 <div
                   onPointerEnter={() => setItemState("changing")}
                   onPointerLeave={() => setItemState("default")}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={(e) => handleObjectActionClick(e, () => {
                     if (!item.id) return;
                     enterObjectEditMode(item.id);
-                  }}
-                  style={{ borderRadius: "999px", padding: 4 }}
-                  className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
+                  })}
+                  style={floatingIconButtonStyle}
+                  className="cursor-pointer bg-white/70 hover:bg-white opacity-80 hover:opacity-100"
                 >
-                  <div style={{ color: "black", fontSize: 12, fontWeight: "bold" }}>
-                    <Lineicons icon={Pencil1Outlined} size={18} />
+                  <div style={floatingIconGlyphStyle}>
+                    <Lineicons icon={Pencil1Outlined} size={FLOATING_ICON_SIZE} />
                   </div>
                 </div>
               </Html>
@@ -491,10 +573,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
                       onPointerLeave={() => {
                         setItemState("default")
                       }}
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={(e) => handleObjectActionClick(e, () => {
                         removeItem(item.id);
-                      }}
+                      })}
                       style={{ borderRadius: "999px", padding: 4 }}
                       className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                     >
@@ -508,8 +589,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                       <div
 
 
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={(e) => handleObjectActionClick(e, () => {
                           if (item.transformIndex != undefined) {
                             const nextIndex =
                               item.transformIndex + 1 < item.transforms!.length
@@ -529,7 +609,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                               snaps: nextTransform.snaps,
                             });
                           }
-                        }}
+                        })}
                         style={{ borderRadius: "999px", padding: 4 }}
                         className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                       >
@@ -548,8 +628,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                         onPointerLeave={() => {
                           setItemState("default")
                         }}
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={(e) => handleObjectActionClick(e, () => {
                           if (item.variant != undefined) {
                             const nextIndex =
                               item.variant + 1 < item.variants!.length
@@ -560,7 +639,7 @@ const MovingItem = ({ item }: MovingItemProps) => {
                               ...item.variants![nextIndex],
                             });
                           }
-                        }}
+                        })}
                         style={{ borderRadius: "999px", padding: 4 }}
                         className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                       >
@@ -572,10 +651,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
 
                     {/* Quotes toggle button */}
                     <div
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={(e) => handleObjectActionClick(e, () => {
                         editItem(item.id, { showQuotes: !item.showQuotes });
-                      }}
+                      })}
                       style={{ borderRadius: "999px", padding: 4 }}
                       className="aspect-square w-8 items-center justify-center flex cursor-pointer hover:scale-110 bg-white/70 hover:bg-white"
                     >

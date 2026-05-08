@@ -18,6 +18,12 @@ import { isViewOnly } from "../config/lighting";
 import { useCustomization } from "../context/CustomizationContext";
 import { useThree } from "@react-three/fiber";
 import { expandShelfModelTargets } from "../utils/shelfModels";
+import {
+    isSingleTouchGestureActive,
+    isTouchPointerEvent,
+    shouldHandleSingleTouchPointer,
+    subscribeToTouchGestureCancel,
+} from "../utils/touchInteraction";
 
 const snapToGrid = (value: number, snap: number) =>
     (!Number.isFinite(snap) || Math.abs(snap) < 1e-8)
@@ -55,6 +61,8 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
     const overlapWith = useRef(null);
 
     const hasMoved = useRef(false);
+    const activePointerId = useRef<number | null>(null);
+    const activePointerIsTouch = useRef(false);
     const startPointer = useRef(new THREE.Vector2());
     const startMouse = useRef(new THREE.Vector3());
     const startPos = useRef(new THREE.Vector3());
@@ -187,12 +195,65 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         }
     };
 
+    const resetDragState = () => {
+        isDragging.current = false;
+        hasMoved.current = false;
+        activePointerId.current = null;
+        activePointerIsTouch.current = false;
+        document.body.style.cursor = "default";
+        setHoveredDropZoneKey?.(null);
+        setMovingItemId?.(null);
+        if (controls) (controls as any).enabled = !isObjectEditModeActive;
+    };
+
+    const cancelActiveDrag = (restorePosition = true) => {
+        if (!isDragging.current || !object.current) return;
+
+        const activeItem = itemRef.current;
+        const releasePos: [number, number, number] = [
+            object.current.position.x,
+            object.current.position.y,
+            object.current.position.z,
+        ];
+
+        if (restorePosition && hasMoved.current && activeItem.id) {
+            const restoredPosition: [number, number, number] = [...originalPosition.current];
+            object.current.position.set(...restoredPosition);
+            restoreDragSnapshot(activeItem.id);
+            editItem(
+                activeItem.id,
+                {
+                    position: restoredPosition,
+                    targetZoneKey: originalZoneKey.current || undefined,
+                },
+                true,
+                { previousPosition: releasePos }
+            );
+            requestAnimationFrame(() => {
+                restoreDragSnapshot(activeItem.id);
+                setLastEdit((prev) => prev + 1);
+            });
+        }
+
+        resetDragState();
+    };
+
+    useEffect(() => subscribeToTouchGestureCancel(() => {
+        if (!activePointerIsTouch.current) return;
+        cancelActiveDrag(true);
+    }), [cancelActiveDrag]);
+
     useEffect(() => {
         const dom = gl.domElement;
         if (!object.current || isViewOnly(lightingPreset)) return;
 
         const handlePointerMove = (e: PointerEvent) => {
             if (!isDragging.current || !object.current) return;
+            if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
+            if (activePointerIsTouch.current && !isSingleTouchGestureActive()) {
+                cancelActiveDrag(true);
+                return;
+            }
 
             const pointerDx = e.clientX - startPointer.current.x;
             const pointerDy = e.clientY - startPointer.current.y;
@@ -267,9 +328,12 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             setHoveredDropZoneKey?.(hoveredZone);
         };
 
-        const handlePointerUp = () => {
+        const handlePointerUp = (e: PointerEvent) => {
             if (!isDragging.current || !object.current) return;
+            if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
             isDragging.current = false;
+            activePointerId.current = null;
+            activePointerIsTouch.current = false;
             document.body.style.cursor = "default";
             const activeItem = itemRef.current;
             const releasePos: [number, number, number] = [
@@ -285,6 +349,8 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             if (isObjectEditModeActive && objectEditModeParentId === activeItem.id) {
                 setMovingItemId?.(null);
                 hasMoved.current = false;
+                activePointerId.current = null;
+                activePointerIsTouch.current = false;
                 return;
             }
 
@@ -369,19 +435,29 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             }
             setMovingItemId?.(null);
             hasMoved.current = false;
+            activePointerId.current = null;
+            activePointerIsTouch.current = false;
+        };
+
+        const handlePointerCancel = (e: PointerEvent) => {
+            if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
+            cancelActiveDrag(true);
         };
 
         dom.addEventListener("pointermove", handlePointerMove);
         window.addEventListener("pointerup", handlePointerUp);
+        window.addEventListener("pointercancel", handlePointerCancel);
 
         return () => {
             dom.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerup", handlePointerUp);
+            window.removeEventListener("pointercancel", handlePointerCancel);
         };
-    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit, isObjectEditModeActive, objectEditModeParentId]);
+    }, [item.id, lightingPreset, gl, controls, camera, editItem, getItemType, setHoveredDropZoneKey, setMovingItemId, setLastEdit, isObjectEditModeActive, objectEditModeParentId, cancelActiveDrag]);
 
-    const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number }) => {
+    const onPointerDown = (e: THREE.Event & { clientX: number; clientY: number; pointerId?: number; pointerType?: string; isPrimary?: boolean }) => {
         if (!object.current || isViewOnly(lightingPreset)) return;
+        if (!shouldHandleSingleTouchPointer(e)) return;
 
         e.stopPropagation();
         const activeItem = itemRef.current;
@@ -406,6 +482,8 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
             }
         }
         startPointer.current.set(e.clientX, e.clientY);
+        activePointerId.current = typeof e.pointerId === "number" ? e.pointerId : null;
+        activePointerIsTouch.current = isTouchPointerEvent(e);
 
         setMovingItemId?.(activeItem.id);
 
@@ -413,7 +491,10 @@ export const useCustomDraggable = ({ movingObject, object, boundingBoxObject, it
         plane.current.setFromNormalAndCoplanarPoint(planeNormal, object.current.position);
 
         const point = getPointOnPlane(e.clientX, e.clientY);
-        if (!point) return;
+        if (!point) {
+            resetDragState();
+            return;
+        }
 
         startMouse.current.copy(point);
         startPos.current.copy(object.current.position);

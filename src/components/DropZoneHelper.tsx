@@ -11,6 +11,11 @@ import {
 import { COLORS } from "../config/config";
 import { DropZone } from "../types/Item";
 import { Edges } from "@react-three/drei";
+import {
+  isTouchPointerEvent,
+  shouldHandleSingleTouchPointer,
+  startSingleTouchHold,
+} from "../utils/touchInteraction";
 
 type DropZoneHelperProps = {
   zone: DropZone;
@@ -37,6 +42,9 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
     objectEditModeParentId,
     lastEdit,
   } = useItems();
+  const pointerDownWasTouch = useRef(false);
+  const pointerDownCanInteract = useRef(true);
+  const touchHoldCancel = useRef<(() => void) | null>(null);
 
   const hasSize = parentBBoxSize[0] > 0 && parentBBoxSize[1] > 0 && parentBBoxSize[2] > 0;
 
@@ -129,10 +137,30 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
         position={[center.x - parentPosition[0], center.y - parentPosition[1], center.z - parentPosition[2]]}
         visible={activeItemId !== parentId}
         onPointerDown={(e) => {
+          touchHoldCancel.current?.();
+          touchHoldCancel.current = null;
+          const wasTouch = isTouchPointerEvent(e);
+          const canInteract = shouldHandleSingleTouchPointer(e);
+          pointerDownWasTouch.current = wasTouch;
+          pointerDownCanInteract.current = !wasTouch || canInteract;
+          if (wasTouch) {
+            if (!canInteract) return;
+            touchHoldCancel.current = startSingleTouchHold(e, () => {
+              touchHoldCancel.current = null;
+              if (!activeItemId) return;
+              if (movingItemId) return;
+              snapItemToZone(activeItemId, zoneKey);
+            });
+            return;
+          }
           // Prevent parent mesh drag/selection handlers from swallowing dropzone clicks.
           e.stopPropagation();
         }}
         onPointerUp={(e) => {
+          touchHoldCancel.current?.();
+          touchHoldCancel.current = null;
+          if (pointerDownWasTouch.current && !pointerDownCanInteract.current) return;
+          if (pointerDownWasTouch.current) return;
           e.stopPropagation();
         }}
         onPointerEnter={(e) => {
@@ -146,6 +174,10 @@ const DropZoneHelper: React.FC<DropZoneHelperProps> = ({
           }
         }}
         onClick={(e) => {
+          touchHoldCancel.current?.();
+          touchHoldCancel.current = null;
+          if (pointerDownWasTouch.current && !pointerDownCanInteract.current) return;
+          if (pointerDownWasTouch.current) return;
           e.stopPropagation();
           if (!activeItemId) return;
           if (movingItemId) return;
