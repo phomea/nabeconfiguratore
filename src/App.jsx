@@ -432,7 +432,7 @@ function App() {
       onCreated={({ gl }) => {
         gl.outputColorSpace = SRGBColorSpace;
         gl.toneMapping = ACESFilmicToneMapping;
-        gl.toneMappingExposure = 0.9;
+        gl.toneMappingExposure = exposure;
         gl.shadowMap.type = PCFShadowMap;
       }}
       dpr={[1, activeCanvasDpr]}

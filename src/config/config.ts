@@ -50,7 +50,7 @@ export const COLORS = {
   error: "#ff0000",
   selected: "#ffff00",
   hover: "#ffffff",
-  default: "#eeeeee",
+  default: "#ffffff",
   mountPoint: "blue",
   behaviorDebug: "yellow",
   dropZone: {
@@ -85,12 +85,17 @@ export const UI = {
 // ─── Material Defaults ──────────────────────────────────────────
 export const MATERIALS = {
   wood: {
-    normalScale: 2,
-    roughness: 1,
+    normalScale: 1.35,
+    roughness: 0.96,
     metalness: 0,
+    aoMapIntensity: 0.45,
   },
   white: {
-    roughness: 0.8,
-    metalness: 0.1,
+    roughness: 0.58,
+    metalness: 0,
+    aoMapIntensity: 0,
+    envMapIntensity: 0.35,
+    emissive: "#ffffff",
+    emissiveIntensity: 0.045,
   },
 } as const;

@@ -139,7 +139,7 @@ const NoEnvironment = ({ bBox }: IEnvironmentProps) => {
                         denoiseSamples={8}
                         denoiseRadius={16}
                         aoRadius={0.5}
-                        distanceFalloff={1}
+                        distanceFalloff={.3}
 
                         intensity={5}
                         color="#0d0d0d"

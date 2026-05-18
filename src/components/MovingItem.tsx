@@ -362,6 +362,22 @@ const MovingItem = ({ item }: MovingItemProps) => {
     return [0, 0, 0];
 
   }, [box, item.position[0], item.position[1], item.position[2], lastEdit]);
+  const objectEditHelperPosition = useMemo(() => {
+    if (hasBBoxCenter) {
+      return [
+        centerOfBBox[0],
+        centerOfBBox[1],
+        centerOfBBox[2] * 2 + UI.controlsZOffset + 0.02,
+      ] as [number, number, number];
+    }
+
+    return [
+      position[0] + 0.4,
+      position[1] + 0.2,
+      position[2] + UI.controlsZOffset + 0.02,
+    ] as [number, number, number];
+  }, [centerOfBBox, hasBBoxCenter, position[0], position[1], position[2]]);
+
   return (
     <group
       onPointerEnter={() => {
@@ -509,13 +525,9 @@ const MovingItem = ({ item }: MovingItemProps) => {
         </Billboard>
       )}
 
-      {!isCameraOrbiting && canShowObjectEditHelper && hasBBoxCenter && (
+      {!isCameraOrbiting && canShowObjectEditHelper && (
         <Billboard
-          position={[
-            centerOfBBox[0],
-            centerOfBBox[1],
-            centerOfBBox[2] * 2 + UI.controlsZOffset + 0.02,
-          ]}
+          position={objectEditHelperPosition}
         >
           <group>
             <mesh position={[0, 0, 0]} renderOrder={999}>

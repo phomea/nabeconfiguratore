@@ -230,17 +230,19 @@ const StillItem = React.forwardRef<THREE.Mesh, StillItemProps>(({ createCollider
         mesh.receiveShadow = true;
         mesh.geometry = ensureBoxUv(mesh, rootUvOrigin);
         const isWood = customizationColor === "wood";
+        const liftWhiteFinish = !isWood && (color === COLORS.default || color === COLORS.hover);
         const mat = new THREE.MeshStandardMaterial({
           map: isWood ? woodTexture.map : undefined,
           normalMap: isWood ? woodTexture.normalMap : undefined,
           normalScale: new THREE.Vector2(MATERIALS.wood.normalScale, MATERIALS.wood.normalScale),
-          roughnessMap: isWood ? woodTexture.roughnessMap : undefined,
           aoMap: isWood ? woodTexture.aoMap : undefined,
+          aoMapIntensity: isWood ? MATERIALS.wood.aoMapIntensity : MATERIALS.white.aoMapIntensity,
           roughness: isWood ? MATERIALS.wood.roughness : MATERIALS.white.roughness,
           metalness: isWood ? MATERIALS.wood.metalness : MATERIALS.white.metalness,
+          envMapIntensity: isWood ? 1 : MATERIALS.white.envMapIntensity,
           color: color,
-          emissive: emissiveColor,
-          emissiveIntensity: emissiveIntensity,
+          emissive: liftWhiteFinish ? MATERIALS.white.emissive : emissiveColor,
+          emissiveIntensity: liftWhiteFinish ? MATERIALS.white.emissiveIntensity : emissiveIntensity,
           transparent: clampedOpacity < 1,
           opacity: clampedOpacity,
           depthWrite: clampedOpacity >= 1,

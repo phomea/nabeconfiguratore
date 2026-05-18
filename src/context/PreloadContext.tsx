@@ -1,9 +1,8 @@
-import { EXTRA_MODELS, FLOOR_TEXTURES, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PRELOAD_MODELS, PROP_MODELS, WALL_TEXTURES, WOOD_TEXTURES } from "../config/assets";
-import React, { lazy } from "react";
+import { EXTRA_MODELS, FONT_PRELOAD_CHARS, MODEL_BASE_PATH, PRELOAD_MODELS, PROP_MODELS, WOOD_TEXTURES } from "../config/assets";
+import React from "react";
 import { useProgress, useTexture } from "@react-three/drei";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader";
 import { Suspense } from "react";
 import { availableItems } from "../config/availableItems";
 import { preloadFont } from "troika-three-text";
@@ -13,6 +12,28 @@ import { useItems } from "./ItemsContext";
 import { useLoader } from "@react-three/fiber";
 import { useWindowMessageContext } from "./WindowMessageContext";
 import { INBOUND, OUTBOUND } from "../messaging";
+
+const collectRenderableModels = (items, modelNames = new Set<string>()) => {
+    if (!Array.isArray(items)) return modelNames;
+
+    items.forEach((item) => {
+        if (!item || typeof item !== "object") return;
+
+        if (item.model && item.model !== "mount-point" && item.type !== "object") {
+            modelNames.add(item.model);
+        }
+
+        collectRenderableModels(item.items, modelNames);
+        collectRenderableModels(item.helpers, modelNames);
+        collectRenderableModels(item.variants, modelNames);
+
+        if (Array.isArray(item.behaviors)) {
+            item.behaviors.forEach((behavior) => collectRenderableModels(behavior.items, modelNames));
+        }
+    });
+
+    return modelNames;
+};
 
 const Loading = ({ text = "Loading..." }) => {
     return (
@@ -61,13 +82,12 @@ export const PreloadContext = ({ children }) => {
 
     useEffect(() => {
         loadScene3D();
-        // Library item models
-        availableItems.forEach(item => {
-            useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item.model}.glb`);
-        });
 
-        PRELOAD_MODELS.forEach(item => {
-            useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${item}.glb`);
+        const modelNames = collectRenderableModels(availableItems);
+        PRELOAD_MODELS.forEach(model => modelNames.add(model));
+
+        modelNames.forEach(model => {
+            useLoader.preload(GLTFLoader, `${MODEL_BASE_PATH}/${model}.glb`);
         });
 
 
@@ -77,16 +97,12 @@ export const PreloadContext = ({ children }) => {
 
         // Textures
         useTexture.preload(Object.values(WOOD_TEXTURES));
-        useTexture.preload([...FLOOR_TEXTURES]);
-        useTexture.preload([...WALL_TEXTURES]);
 
         // Font (used by <Text> in DimensionLine)
         preloadFont(
             { characters: FONT_PRELOAD_CHARS },
             () => { /* font ready */ }
         );
-
-        useLoader.preload(HDRLoader, '/assets/hdr/potsdamer_platz_1k.hdr');
 
     }, []);
 

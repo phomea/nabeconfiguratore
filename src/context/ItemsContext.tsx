@@ -1224,6 +1224,9 @@ const isZoneOccupied = (
     const coreModuleZone = isCoreModuleZone(entry.zone);
     const expansionModuleZone = isExpansionModuleZone(entry.zone);
     const expansionMiniZone = isExpansionMiniZone(entry.zone);
+    const expansionModuleCandidate =
+        expansionModuleZone ||
+        (!!targetZoneType && EXPANSION_MODULE_ZONE_TYPES.has(targetZoneType));
     const expansionSide = getExpansionLateralSide(entry.zone.direction);
     const excludedIdsSet = new Set<string>(excludeIds);
     const anchoredToSameParent = getAnchoredDescendants(entry.parentId, excludeIds, { nonStructuralOnly: true }, sceneItems ?? []);
@@ -1236,10 +1239,18 @@ const isZoneOccupied = (
         }
     }
 
+    const excludedRuntimePrefixes = [...excludedIdsSet].flatMap((excludedId) => [
+        `${excludedId}-child-`,
+        `${excludedId}-bh-`,
+    ]);
+    const isExcludedRuntimeItem = (itemId: string): boolean =>
+        excludedIdsSet.has(itemId) ||
+        excludedRuntimePrefixes.some((prefix) => itemId.startsWith(prefix));
+
     // Direct occupancy check by concrete zone key (stable even if dropZoneBoxes is transiently rebuilding).
     if (zoneKey) {
         const directOccupantId = zoneOccupants.get(zoneKey);
-        if (directOccupantId && !excludedIdsSet.has(directOccupantId) && directOccupantId !== entry.parentId) {
+        if (directOccupantId && !isExcludedRuntimeItem(directOccupantId) && directOccupantId !== entry.parentId) {
             return true;
         }
     }
@@ -1252,7 +1263,7 @@ const isZoneOccupied = (
     if (incomingType) {
         for (const [otherZoneKey, otherEntry] of dropZoneBoxes) {
             if (otherZoneKey === zoneKey) continue;
-            if (excludedIdsSet.has(otherEntry.parentId)) continue;
+            if (isExcludedRuntimeItem(otherEntry.parentId)) continue;
 
             const blockedTypes = otherEntry.zone.blocksAvailabilityForTypes;
             if (!blockedTypes?.includes(incomingType)) continue;
@@ -1276,7 +1287,7 @@ const isZoneOccupied = (
     const blocksStandardShelfSlots = isMontessorianaShelfZone(entry.zone);
     if (blocksMontessoriana || blocksStandardShelfSlots) {
         for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
-            if (excludedIdsSet.has(occupantId)) continue;
+            if (isExcludedRuntimeItem(occupantId)) continue;
             const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
             if (!occupiedEntry) continue;
             if (occupiedEntry.parentId !== entry.parentId) continue;
@@ -1290,13 +1301,15 @@ const isZoneOccupied = (
         }
     }
 
-    // Expansion mini slots and full expansion side slots are mutually exclusive.
-    // This must work both within the same parent and across overlapping reciprocal side zones.
+    // Expansion mini slots and full expansion side slots are alternatives only
+    // when they belong to the same parent module. A mini mounted on another
+    // module must not hide the full-expansion drop zone generated elsewhere.
     if (expansionSide && (expansionModuleZone || expansionMiniZone)) {
         for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
-            if (excludedIdsSet.has(occupantId)) continue;
+            if (isExcludedRuntimeItem(occupantId)) continue;
             const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
             if (!occupiedEntry) continue;
+            if (occupiedEntry.parentId !== entry.parentId) continue;
             const occupiedSide = getExpansionLateralSide(occupiedEntry.zone.direction);
             if (occupiedSide !== expansionSide) continue;
             if (occupantId === entry.parentId) continue;
@@ -1306,14 +1319,7 @@ const isZoneOccupied = (
                 (expansionMiniZone && isExpansionModuleZone(occupiedEntry.zone));
             if (!isCounterpartPair) continue;
 
-            const occupiedExpanded = occupiedEntry.box.clone().expandByScalar(DROP_ZONE.occupationExpand);
-            const overlapsByZoneVolume =
-                expandedBox.intersectsBox(occupiedExpanded) ||
-                occupiedEntry.box.intersectsBox(expandedBox);
-
-            if (overlapsByZoneVolume || occupiedEntry.parentId === entry.parentId) {
-                return true;
-            }
+            return true;
         }
     }
 
@@ -1321,7 +1327,7 @@ const isZoneOccupied = (
     // For core module slots, occupancy is derived from module intervals (below), not zoneOccupants.
     if (!coreModuleZone) {
         for (const [occupiedZoneKey, occupantId] of zoneOccupants) {
-            if (excludedIdsSet.has(occupantId)) continue;
+            if (isExcludedRuntimeItem(occupantId)) continue;
             if (occupantId === entry.parentId) continue;
 
             const occupiedEntry = dropZoneBoxes.get(occupiedZoneKey);
@@ -1354,7 +1360,7 @@ const isZoneOccupied = (
 
         for (const sceneItem of sceneItems) {
             if (!sceneItem.id) continue;
-            if (excludedIdsSet.has(sceneItem.id)) continue;
+            if (isExcludedRuntimeItem(sceneItem.id)) continue;
             if (sceneItem.id === entry.parentId) continue;
             if (anchoredToSameParent.has(sceneItem.id)) continue;
 
@@ -1384,7 +1390,7 @@ const isZoneOccupied = (
 
     // 2) Collider box intersection (compatibility-aware when item list is available).
     for (const [colliderId, colliderBox] of colliderBoxes) {
-        if (excludedIdsSet.has(colliderId)) continue;
+        if (isExcludedRuntimeItem(colliderId)) continue;
         if (colliderId === entry.parentId) continue;
         if (anchoredToSameParent.has(colliderId)) continue;
 
@@ -1404,6 +1410,13 @@ const isZoneOccupied = (
             const occupyingItem = sceneItems.find(i => i.id === colliderId);
             const occupyingType = occupyingItem?.zoneType;
             if (!occupyingType) {
+                continue;
+            }
+
+            const expansionCounterpartCollider =
+                (expansionModuleCandidate && occupyingType === "expansion-mini") ||
+                (expansionMiniZone && EXPANSION_MODULE_ZONE_TYPES.has(occupyingType));
+            if (expansionCounterpartCollider) {
                 continue;
             }
 
